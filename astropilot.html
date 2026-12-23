@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AstroPilot · Die besten Ziele für heute Nacht</title>
+<style>
+  :root {
+    --bg: #063236;
+    --panel: #0a4247;
+    --panel2: #0e4f54;
+    --text: #e9f6f5;
+    --muted: #8dbcb9;
+    --accent: #ff9440;
+    --accent-soft: #ffb36b;
+    --good: #5fd68a;
+    --mid: #ffc94d;
+    --bad: #ff6b6b;
+    --border: #196066;
+  }
+  body.red {
+    --bg: #140000;
+    --panel: #200505;
+    --panel2: #2a0808;
+    --text: #ff9d9d;
+    --muted: #c96a6a;
+    --accent: #ff7b7b;
+    --good: #ff9d9d;
+    --mid: #ffb0b0;
+    --bad: #ff8080;
+    --border: #3a1010;
+    filter: none;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, system-ui, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 14px 18px;
+    border-bottom: 2px solid var(--accent);
+    background: linear-gradient(180deg, #0a4247, #083a3e);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 { font-size: 1.1rem; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .fav-btn { background: none; border: none; font-size: 1.05rem; cursor: pointer; padding: 2px 4px; color: var(--muted); }
+  .fav-btn.on { color: var(--accent); }
+  select, input, button {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: .85rem;
+    font-family: inherit;
+  }
+  button { cursor: pointer; }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  .rain-alert {
+    padding: 12px 18px;
+    font-weight: 600;
+    font-size: .95rem;
+    color: #ffe3c2;
+    background: linear-gradient(90deg, #8a3305, #b34a0a);
+    border-bottom: 2px solid var(--accent-soft);
+  }
+  .summary {
+    padding: 10px 18px;
+    color: var(--muted);
+    font-size: .85rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  main { padding: 16px 18px 60px; max-width: 900px; margin: 0 auto; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card .name { font-size: 1rem; font-weight: 600; }
+  .card .meta { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .score.s-good { color: var(--good); }
+  .score.s-mid { color: var(--mid); }
+  .score.s-bad { color: var(--bad); }
+  .score {
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .bar { height: 5px; background: var(--panel2); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .detail { display: none; margin-top: 14px; cursor: default; }
+  .card.open .detail { display: block; }
+  .detail h4 { margin: 12px 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .factors { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 8px; }
+  .factor { background: var(--panel2); border-radius: 8px; padding: 8px 10px; font-size: .8rem; }
+  .factor b { display: block; }
+  .tag { font-weight: 600; }
+  .tag.good { color: var(--good); } .tag.mid { color: var(--mid); } .tag.bad { color: var(--bad); }
+  svg text { fill: var(--muted); font-size: 10px; }
+  .footer-note { color: var(--muted); font-size: .75rem; margin-top: 24px; line-height: 1.5; }
+  .wikiimg { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 8px; overflow: hidden; background: var(--panel2); display: flex; align-items: center; justify-content: center; }
+  .wikiimg img { width: 56px; height: 56px; object-fit: cover; display: block; }
+  .wiki-placeholder { color: var(--muted); font-size: 9px; text-align: center; padding: 4px; }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: .8rem; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Astro<span>Pilot</span> 🚀</h1>
+  <div class="controls">
+    <input id="search" placeholder="🔍 Objekt suchen" style="flex:1;min-width:130px" />
+    <input id="lat" type="number" step="0.01" placeholder="Breite" style="width:90px" />
+    <input id="lon" type="number" step="0.01" placeholder="Länge" style="width:90px" />
+    <button id="geoBtn">📍 Standort</button>
+    <input id="date" type="date" />
+    <span style="background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:.85rem">🔭 Dwarf 3</span>
+    <select id="bortle">
+      <option value="3">Bortle 3 (dunkel)</option>
+      <option value="4">Bortle 4</option>
+      <option value="5" selected>Bortle 5 (Vorstadt)</option>
+      <option value="6">Bortle 6 (Stadt)</option>
+      <option value="8">Bortle 8 (Innenstadt)</option>
+    </select>
+    <button id="redBtn">🔴 Nachtmodus</button>
+  </div>
+</header>
+<div class="rain-alert" id="rainAlert" style="display:none"></div>
+<div class="summary" id="summary">Lade…</div>
+<main id="list"></main>
+<div class="footer-note">
+  Berechnungen laufen lokal im Browser: Sonnen- und Mondstand (niedriggenaue Reihen, ±1–2 min), Objektkoordinaten aus dem eingebetteten Katalog.
+  Wolkenprognose: Demo-Daten (deterministisch pro Datum), kein echter Wetterdienst. Beim lokalen Öffnen der Datei wird versucht, Open-Meteo abzufragen; schlägt das fehl, bleiben Demo-Daten.
+  Kein Ersatz für eine echte Ephemeriden- und Wetterplanung.
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+// ---------- Katalog: Name, Typ, RA (h), Dec (deg), Magnitude, Größe (Bogenminuten x, y), Notiz ----------
+const CATALOG = [
+  ["Andromedagalaxie","Galaxie",0.712,41.27,3.4,178,63,"M31 – mit M32/M110","Andromeda Galaxy"],
+  ["Dreiecksgalaxie","Galaxie",1.564,30.66,5.7,73,45,"M33","Triangulum Galaxy"],
+  ["Plejaden","Sternhaufen",3.79,24.11,1.6,110,110,"M45","Pleiades"],
+  ["Orionnebel","Nebel",5.588,-5.39,4.0,60,60,"M42 – Winter-Klassiker","Orion Nebula"],
+  ["Pferdekopfnebel","Dunkelnebel",5.683,-2.46,8.0,6,4,"B33 – H-beta nötig, dunkler Himmel","Horsehead Nebula"],
+  ["Krebsnebel","Supernovaüberrest",5.576,22.02,8.4,6,4,"M1","Crab Nebula"],
+  ["Bienenhaufen","Sternhaufen",8.67,19.98,3.7,95,95,"M44","Beehive Cluster"],
+  ["Kugelsternhaufen M13","Kugelsternhaufen",16.695,36.46,5.8,20,20,"Hercules","Messier 13"],
+  ["M92","Kugelsternhaufen",17.281,43.27,6.4,14,14,"Hercules","Messier 92"],
+  ["Ringnebel","Planetarischer Nebel",18.893,33.03,8.8,1.4,1.0,"M57 – klein, Filter hilft","Ring Nebula"],
+  ["Hantelnebel","Planetarischer Nebel",19.993,22.72,7.5,8,5.6,"M27","Dumbbell Nebula"],
+  ["Schleiernebel","Supernovaüberrest",20.83,30.7,7.0,180,60,"NGC 6960/6992 – breites Feld","Veil Nebula"],
+  ["Nordamerikanebel","Nebel",20.98,44.3,4.0,120,100,"NGC 7000 – UHC","North America Nebula"],
+  ["Pelikannebel","Nebel",20.85,44.7,8.0,60,50,"IC 5070","Pelican Nebula"],
+  ["Herkules-Galaxienhaufen","Galaxienhaufen",16.46,43.1,11.5,60,60,"Abell 2151","Abell 2151"],
+  ["Sombrerogalaxie","Galaxie",12.666,-11.82,8.0,9,4,"M104","Sombrero Galaxy"],
+  ["Whirlpoolgalaxie","Galaxie",13.498,47.2,8.4,11,7,"M51","Whirlpool Galaxy"],
+  ["M81","Galaxie",9.926,69.07,6.9,27,14,"Bode-Galaxie","Messier 81"],
+  ["M82","Galaxie",9.934,69.68,8.4,11,4,"Zigarrengalaxie, neben M81","Messier 82"],
+  ["M65","Galaxie",11.321,13.09,9.3,10,3,"Leo-Triplett","Messier 65"],
+  ["M66","Galaxie",11.328,12.99,8.9,9,4,"Leo-Triplett","Messier 66"],
+  ["M101","Galaxie",14.032,54.35,7.9,29,29,"großes Feld nötig","Pinwheel Galaxy"],
+  ["M106","Galaxie",12.6,40.47,8.4,19,8,"","Messier 106"],
+  ["Kugelsternhaufen M4","Kugelsternhaufen",16.393,-26.53,5.6,26,26,"Skorpion, niedrig aus DE","Messier 4"],
+  ["Kugelsternhaufen M22","Kugelsternhaufen",18.607,-23.9,5.1,24,24,"niedrig aus DE","Messier 22"],
+  ["Omega Centauri","Kugelsternhaufen",13.446,-47.48,3.7,36,36,"Südhimmel, kaum aus DE","Omega Centauri"],
+  ["Lagunennebel","Nebel",18.06,-24.38,6.0,45,30,"M8 – niedrig aus DE","Lagoon Nebula"],
+  ["Trifidnebel","Nebel",18.062,-22.97,6.3,20,20,"M20","Trifid Nebula"],
+  ["Kugelsternhaufen M5","Kugelsternhaufen",15.311,2.08,5.7,20,20,"","Messier 5"],
+  ["Kugelsternhaufen M3","Kugelsternhaufen",13.703,28.38,6.2,18,18,"","Messier 3"],
+  ["Kugelsternhaufen M15","Kugelsternhaufen",21.4,12.17,6.2,18,18,"","Messier 15"],
+  ["Kugelsternhaufen M2","Kugelsternhaufen",21.558,-0.82,6.5,16,16,"","Messier 2"],
+  ["M35","Sternhaufen",6.15,24.33,5.1,28,28,"Winter","Messier 35"],
+  ["Doppelsternhaufen","Sternhaufen",2.35,57.14,4.2,60,60,"NGC 869/884 – Fernglas-Hit","Double Cluster"],
+  ["M11 Wild Duck","Sternhaufen",18.85,-6.27,5.8,14,14,"","Wild Duck Cluster"],
+  ["M71","Kugelsternhaufen",19.895,18.78,8.2,7,7,"","Messier 71"],
+  ["M97 Eulennebel","Planetarischer Nebel",11.248,55.02,9.9,3.4,3.3,"UHC/OIII","Owl Nebula"],
+  ["M78","Reflexionsnebel",5.793,0.08,8.3,8,6,"Orion-Reflexionsnebel","Messier 78"],
+  ["Flammennebel","Nebel",5.683,-1.4,10,30,30,"NGC 2024 – dunkler Himmel","Flame Nebula"],
+  ["California-Nebel","Nebel",4.03,36.6,6,145,40,"breites Feld, H-alpha","California Nebula"],
+  ["Rosettennebel","Nebel",6.51,5.0,9.0,80,60,"NGC 2244-Umgebung","Rosette Nebula"],
+  ["Adlernebel","Nebel",18.314,-13.79,6.0,30,20,"M16 – Säulen der Schöpfung","Eagle Nebula"],
+  ["Omeganebel","Nebel",18.351,-16.17,6.0,25,20,"M17 – Schwanennebel","Omega Nebula"],
+  ["M63 Sonnenblume","Galaxie",13.293,42.03,8.6,12,8,"","Messier 63"],
+  ["M64 Black Eye","Galaxie",12.937,21.68,8.5,10,5,"Schwarzes Auge","Messier 64"],
+  ["M94","Galaxie",12.847,41.12,8.2,11,9,"","Messier 94"],
+  ["M77","Galaxie",2.705,-0.02,9.6,7,6,"Cetus, klein aber aktiv","Messier 77"],
+  ["M74","Galaxie",1.923,15.78,9.4,10,10,"flächenhaft, schwierig","Messier 74"],
+  ["M100","Galaxie",12.381,15.82,9.3,7,6,"Virgo-Haufen","Messier 100"],
+  ["Nadelgalaxie","Galaxie",12.619,25.99,9.6,16,3,"NGC 4565 – Kanten-on, sehr flach","NGC 4565"],
+  ["NGC 891","Galaxie",2.564,42.35,9.9,13,3,"Kanten-on, Staubband","NGC 891"],
+  ["M34","Sternhaufen",2.71,42.78,5.5,35,35,"Perseus, Fernglas-Hit","Messier 34"],
+  ["M36","Sternhaufen",5.608,34.14,6.3,12,12,"Auriga","Messier 36"],
+  ["M37","Sternhaufen",5.712,32.55,6.2,25,25,"Auriga, schönster der drei","Messier 37"],
+  ["M38","Sternhaufen",5.481,35.85,7.4,21,21,"Auriga","Messier 38"],
+  ["M46","Sternhaufen",7.302,-14.82,6.1,27,27,"mit kleinem Planetarischen NGC 2438","Messier 46"],
+  ["M47","Sternhaufen",7.606,-14.48,5.7,25,25,"","Messier 47"],
+  ["M67","Sternhaufen",8.855,11.81,6.1,25,25,"alter, gelblicher Haufen","Messier 67"],
+  ["Kleiderbügel","Sternhaufen",19.386,20.13,3.6,60,60,"Cr 399 – Fernglas-Asterismus","Collinder 399"],
+  ["Blauer Schneeball","Planetarischer Nebel",23.423,42.55,8.3,0.6,0.5,"NGC 7662 – winzig, viel Croppen","NGC 7662"],
+  ["Kokon-Nebel","Nebel",21.903,47.28,7.2,12,12,"IC 5146 mit dunklem Ausläufer","IC 5146"],
+  ["Iris-Nebel","Reflexionsnebel",21.028,68.16,6.8,18,18,"NGC 7023 – Cepheus","Iris Nebula"],
+  ["M52","Sternhaufen",23.435,61.6,7.3,13,13,"Cassiopeia","Messier 52"]
+];
+const GEARS = {
+  dwarf3: { fov: [2.93, 1.65], limitMag: 11.0, label: "Dwarf 3" }
+};
+
+const R = Math.PI/180, TAU = 2*Math.PI;
+const rad = d => d*R, deg = r => r/R;
+function norm360(x){ x %= 360; return x < 0 ? x + 360 : x; }
+function jd(date){ return date.getTime()/86400000 + 2440587.5; }
+
+// Sonne (niedriggenau, Meeus-lite)
+function sunRaDec(jdv){
+  const n = jdv - 2451545.0;
+  const L = norm360(280.460 + 0.9856474*n);
+  const g = norm360(357.528 + 0.9856003*n);
+  const lambda = L + 1.915*Math.sin(rad(g)) + 0.020*Math.sin(rad(2*g));
+  const eps = 23.439 - 0.0000004*n;
+  const ra = deg(Math.atan2(Math.cos(rad(eps))*Math.sin(rad(lambda)), Math.cos(rad(lambda))))/15;
+  const dec = deg(Math.asin(Math.sin(rad(eps))*Math.sin(rad(lambda))));
+  return { ra: (ra+24)%24, dec, lambda };
+}
+// Mond (Schlyter, niedriggenau)
+function moonRaDec(jdv){
+  const d = jdv - 2451545.0;
+  const N = norm360(125.1228 - 0.0529538083*d);
+  const i = 5.1454;
+  const w = norm360(318.0634 + 0.1643573223*d);
+  const a = 60.2666;
+  const e = 0.054900;
+  const M = norm360(134.9634 + 13.0649929531*d);
+  let E = M; for(let k=0;k<3;k++){ E = E - (E - rad(M) - e*Math.sin(E))/(1 - e*Math.cos(E)); }
+  const xv = a*(Math.cos(E) - e), yv = a*Math.sqrt(1-e*e)*Math.sin(E);
+  const v = deg(Math.atan2(yv, xv)), r = Math.hypot(xv, yv);
+  const xh = r*(Math.cos(rad(N))*Math.cos(rad(v+w)) - Math.sin(rad(N))*Math.sin(rad(v+w))*Math.cos(rad(i)));
+  const yh = r*(Math.sin(rad(N))*Math.cos(rad(v+w)) + Math.cos(rad(N))*Math.sin(rad(v+w))*Math.cos(rad(i)));
+  const zh = r*Math.sin(rad(v+w))*Math.sin(rad(i));
+  const lon = norm360(deg(Math.atan2(yh, xh)));
+  const lat = deg(Math.asin(zh/r));
+  const ecl = rad(23.4397);
+  const xg = Math.cos(rad(lon))*Math.cos(rad(lat));
+  const yg = Math.sin(rad(lon))*Math.cos(rad(lat));
+  const zg = Math.sin(rad(lat));
+  const xeq = xg;
+  const yeq = yg*Math.cos(ecl) - zg*Math.sin(ecl);
+  const zeq = yg*Math.sin(ecl) + zg*Math.cos(ecl);
+  const ra = deg(Math.atan2(yeq, xeq))/15;
+  const dec = deg(Math.asin(zeq));
+  // Phase
+  const ms = sunRaDec(jdv);
+  const phaseAngle = norm360(ms.lambda - lon);
+  const illum = (1 - Math.cos(rad(phaseAngle)))/2;
+  return { ra: (ra+24)%24, dec, illum, phaseAngle, lon };
+}
+function gmst(jdv){
+  const T = (jdv - 2451545.0)/36525;
+  let g = 280.46061837 + 360.98564736629*(jdv-2451545.0) + 0.000387933*T*T;
+  return norm360(g);
+}
+function altAz(jdv, raH, dec, lat, lon){
+  const lst = norm360(gmst(jdv) + lon);
+  const H = rad(norm360(lst - raH*15));
+  const φ = rad(lat), δ = rad(dec);
+  const alt = Math.asin(Math.sin(φ)*Math.sin(δ) + Math.cos(φ)*Math.cos(δ)*Math.cos(H));
+  const az = norm360(deg(Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(φ) - Math.tan(δ)*Math.cos(φ))));
+  return { alt: deg(alt), az: 360 - az }; // az von N über O
+}
+function angularSep(a1,d1,a2,d2){
+  // RA in Stunden
+  const r1 = rad(a1*15), dd1 = rad(d1), r2 = rad(a2*15), dd2 = rad(d2);
+  const c = Math.sin(dd1)*Math.sin(dd2) + Math.cos(dd1)*Math.cos(dd2)*Math.cos(r1-r2);
+  return deg(Math.acos(Math.max(-1,Math.min(1,c))));
+}
+// Wolken: deterministische Demo-Daten pro Datum, oder Open-Meteo falls online
+function demoCloud(dateStr){
+  let h = 0; for(const c of dateStr) h = (h*31 + c.charCodeAt(0)) % 997;
+  const j0 = jd(new Date(dateStr + "T17:00:00"));
+  const base = (h*17 + 23) % 80;
+  const rain = (h % 37) < 11; // etwa jeder dritte Demo-Tag mit Regenrisiko
+  const points = [];
+  for(let i = 0; i < 13; i++){
+    const cc = (base + (i*7 + h) % 25) % 101;
+    const prob = rain && (i % 3 === 0) ? (h % 50 + 25) : Math.max(0, cc - 75);
+    points.push({ jd: j0 + i/24, cc, prob });
+  }
+  const rainRisk = Math.max(...points.map(p => p.prob));
+  const avg = Math.round(points.reduce((s,p) => s + p.cc, 0)/points.length);
+  return { avg, points, rainRisk, source: "Demo" };
+}
+async function fetchCloud(lat, lon, dateStr){
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=cloud_cover,precipitation_probability,precipitation,relative_humidity_2m,wind_speed_10m&start_date=${dateStr}&end_date=${dateStr}&timezone=auto`);
+    if(!res.ok) throw 0;
+    const j = await res.json();
+    if(!j.hourly || !j.hourly.cloud_cover) throw 0;
+    const cc = j.hourly.cloud_cover, pp = j.hourly.precipitation_probability || [], pr = j.hourly.precipitation || [];
+    const rh = j.hourly.relative_humidity_2m, ws = j.hourly.wind_speed_10m;
+    const points = [];
+    j.hourly.time.forEach((t,i) => {
+      const jd0 = jd(new Date(t));
+      if(jd0 >= jd(new Date(dateStr+"T16:30:00")) && jd0 <= jd(new Date(dateStr+"T23:59:59")) + 6/24){
+        points.push({ jd: jd0, cc: cc[i] || 0, prob: Math.max(pp[i] || 0, (pr[i] > 0.1 ? 70 : 0)) });
+      }
+    });
+    if(!points.length) throw 0;
+    const rhAvg = rh.reduce((s,v)=>s+v,0)/rh.length;
+    const wsAvg = ws.reduce((s,v)=>s+v,0)/ws.length;
+    return {
+      avg: Math.round(points.reduce((s,p) => s + p.cc, 0)/points.length),
+      points, dew: rhAvg > 90, wind: Math.round(wsAvg),
+      rainRisk: Math.max(...points.map(p => p.prob)),
+      source: "Open-Meteo"
+    };
+  } catch(e){ return null; }
+}
+
+// ---------- Bewertung ----------
+function tag(tag_, text){ return `<span class="tag ${tag_}">${tag_==="good"?"Gut":tag_==="mid"?"OK":"Schlecht"}</span> · ${text}`; }
+function classify(v){ return v >= 75 ? "good" : v >= 45 ? "mid" : "bad"; }
+
+function scoreObject(obj, night, cloud, gear, bortle){
+  const pts = {};
+  // Höhenkurve über die Nacht (17:00 bis 06:00 in 15-min-Schritten)
+  let maxAlt = -90, bestT = null, goodTime = 0, above20 = 0;
+  for(let t = night.start; t <= night.end; t += 15/1440){
+    const a = altAz(t, obj.ra, obj.dec, night.lat, night.lon).alt;
+    if(a > maxAlt){ maxAlt = a; bestT = t; }
+    if(a > 30) goodTime += 15;
+    if(a > 20) above20 += 15;
+  }
+  pts.Altitude = Math.max(0, Math.min(100, maxAlt/70*100));
+  pts.Zeit = Math.min(100, above20/240*100);
+  // Sichtbarkeit: Grenzgröße vs. Mag + Bortle
+  const visLimit = gear.limitMag - (bortle-3)*0.5;
+  pts.Sichtbarkeit = Math.max(0, Math.min(100, (visLimit - obj.mag + 3)/4*100));
+  // Mond: je voller, desto schlechter – Basisabzug skaliert mit Beleuchtung
+  let moonPenalty = night.moon.illum * 60;
+  const sep = angularSep(obj.ra, obj.dec, night.moon.ra, night.moon.dec);
+  if(sep < 60) moonPenalty += (60 - sep)/60 * 40; // nahe am Mond: zusätzlicher Abzug
+  if(obj.type === "Galaxie") moonPenalty *= 1.3;   // Galaxien leiden am meisten
+  pts.Mond = Math.max(0, Math.min(100, 100 - moonPenalty));
+  pts.Wolken = 100 - cloud.avg;
+  pts.Dunkelheit = night.dark ? 100 : 60;
+  // Framing: Anteil des Objekts am Dwarf-3-Sichtfeld
+  const fw = gear.fov[0]*60, fh = gear.fov[1]*60; // Bogenminuten
+  const oW = Math.min(fw, obj.sx), oH = Math.min(fh, obj.sy);
+  const frac = (oW*oH)/(fw*fh); // 0..1, bei Überlauf gedeckelt
+  const overflows = obj.sx > fw || obj.sy > fh;
+  if(overflows){
+    // Größer als das Sichtfeld: nicht automatisch schlecht – Mosaik/Crop ist möglich
+    const over = (obj.sx*obj.sy)/(fw*fh);
+    pts.Framing = over > 4 ? 65 : 80;
+  } else if(frac >= 0.3){
+    pts.Framing = 100; // Süßpunkt: füllt 30–100 % des Frames
+  } else {
+    pts.Framing = Math.round(25 + frac/0.3 * 75); // sehr klein = deutlich schlechter
+  }
+  const total = Math.round(
+    0.20*pts.Altitude + 0.13*pts.Zeit + 0.18*pts.Sichtbarkeit +
+    0.15*pts.Mond + 0.16*pts.Wolken + 0.08*pts.Dunkelheit + 0.10*pts.Framing
+  );
+  return { total, maxAlt, bestT, goodTime, pts, frac, overflows };
+}
+
+// ---------- Nacht-Fenster ----------
+function computeNight(dateStr, lat, lon){
+  const night = {
+    start: jd(new Date(dateStr+"T17:00:00")),
+    end: jd(new Date(dateStr+"T23:59:59")) + 6/24,
+    lat, lon
+  };
+  const mid = (night.start + night.end)/2;
+  const sMid = sunRaDec(mid);
+  const sunAltMid = altAz(mid, sMid.ra, sMid.dec, lat, lon).alt;
+  night.dark = sunAltMid < -12;
+  night.moon = moonRaDec(mid);
+  return night;
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+function fmt(jdv){
+  const d = new Date((jdv - 2440587.5)*86400000);
+  return d.getHours().toString().padStart(2,"0") + ":" + d.getMinutes().toString().padStart(2,"0");
+}
+function fmtDate(dateStr){
+  return new Date(dateStr+"T12:00:00").toLocaleDateString("de-DE",{weekday:"long", day:"numeric", month:"long"});
+}
+
+function azName(az){
+  const dirs = [["N",0],["NO",45],["O",90],["SO",135],["S",180],["SW",225],["W",270],["NW",315]];
+  let best = "N", bd = 999;
+  for(const [n,a] of dirs){
+    let diff = Math.abs(az - a) % 360;
+    if(diff > 180) diff = 360 - diff;
+    if(diff < bd){ bd = diff; best = n; }
+  }
+  return best;
+}
+function chartSVG(obj, night, cloud){
+  const W = 640, H = 220, pad = 34;
+  const points = [], moonPts = [];
+  const mSep = angularSep(obj.ra, obj.dec, night.moon.ra, night.moon.dec);
+  for(let t = night.start; t <= night.end + 1e-9; t += 10/1440){
+    const p = altAz(t, obj.ra, obj.dec, night.lat, night.lon);
+    points.push([t, p.alt, p.az]);
+    const m = altAz(t, night.moon.ra, night.moon.dec, night.lat, night.lon);
+    moonPts.push([t, m.alt]);
+  }
+  const t0 = night.start, t1 = night.end;
+  const x = t => pad + (t - t0)/(t1 - t0)*(W - pad - 8);
+  const y = a => H - 22 - Math.max(0, Math.min(90, a))/90*(H - 34);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--panel2);border-radius:8px">`;
+  // Höhengitter
+  [0,30,60].forEach(a => {
+    svg += `<line x1="${pad}" y1="${y(a)}" x2="${W-8}" y2="${y(a)}" stroke="var(--border)" />`;
+    svg += `<text x="4" y="${y(a)+3}">${a}°</text>`;
+  });
+  // Zeitachse
+  for(let t = Math.ceil(t0*24)/24; t <= t1; t += 1/6){
+    svg += `<text x="${x(t)-10}" y="${H-6}">${fmt(t).slice(0,2)}h</text>`;
+  }
+  // Bewölkung: dunkle Bänder, je dunkler desto bewölkter
+  if(cloud && cloud.points){
+    cloud.points.forEach(p => {
+      if(p.jd >= t0 && p.jd <= t1){
+        const bw = x(Math.min(p.jd + 1/24, t1)) - x(p.jd);
+        svg += `<rect x="${x(p.jd).toFixed(1)}" y="14" width="${Math.max(1, bw).toFixed(1)}" height="${H-22-14}" fill="#000" opacity="${(p.cc/100*0.5).toFixed(2)}"/>`;
+      }
+    });
+  }
+  // Mondbahn (gestrichelt); rot, wenn der Mond dem Objekt heute Nacht nahekommt
+  const mNear = mSep < 40 && night.moon.illum > 0.3;
+  const mStroke = mNear ? "var(--bad)" : "var(--muted)";
+  let mpath = "";
+  moonPts.forEach(([t,a],i) => { mpath += (i ? "L" : "M") + x(t).toFixed(1) + " " + y(Math.max(-4, a)).toFixed(1); });
+  svg += `<path d="${mpath}" fill="none" stroke="${mStroke}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.85"/>`;
+  if(mNear) svg += `<text x="${pad+4}" y="26" fill="var(--bad)" font-size="11">Mond nur ${Math.round(mSep)}° vom Objekt entfernt (${Math.round(night.moon.illum*100)}% erleuchtet)</text>`;
+  // Monduntergang-Linie
+  const mset = moonsetTime(night);
+  if(mset){ svg += `<line x1="${x(mset)}" y1="14" x2="${x(mset)}" y2="${H-22}" stroke="var(--muted)" stroke-dasharray="4 3"/>`; svg += `<text x="${x(mset)+3}" y="12">Monduntergang ${fmt(mset)}</text>`; }
+  // Himmelsrichtung alle 2 Stunden an der Kurve
+  for(let t = Math.ceil(t0*12)/12; t <= t1; t += 1/12){
+    const pt = points.reduce((a,b)=> Math.abs(b[0]-t) < Math.abs(a[0]-t) ? b : a);
+    const [tt, alt, az] = pt;
+    if(alt <= 0) continue;
+    const cy = Math.min(y(alt)-8, H-30);
+    svg += `<circle cx="${x(tt).toFixed(1)}" cy="${y(alt).toFixed(1)}" r="2.5" fill="var(--muted)"/>`;
+    svg += `<text x="${x(tt).toFixed(1)-8}" y="${cy.toFixed(1)}" fill="var(--muted)" font-size="9">${azName(az)}</text>`;
+  }
+  // Auf-/Untergang
+  let rise = null, set = null;
+  for(let i=1;i<points.length;i++){
+    if(points[i-1][1] <= 0 && points[i][1] > 0 && rise===null) rise = points[i];
+    if(points[i-1][1] > 0 && points[i][1] <= 0) set = points[i];
+  }
+  if(rise) svg += `<text x="${x(rise[0])+3}" y="${H-6}" fill="var(--good)">↑ ${azName(rise[2])}</text>`;
+  if(set) svg += `<text x="${Math.max(x(set[0])-60,4)}" y="${H-6}" fill="var(--bad)">↓ ${azName(set[2])}</text>`;
+  // Kurve
+  const path = points.map(([t,a],i)=> (i?"L":"M") + x(t).toFixed(1) + " " + y(a).toFixed(1)).join(" ");
+  svg += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  svg += `<rect x="${x(bestWindow(points)[0])}" y="16" width="${x(bestWindow(points)[1])-x(bestWindow(points)[0])}" height="${H-22-16}" fill="var(--accent)" opacity="0.08"/>`;
+  svg += "</svg>";
+  return svg;
+}
+function bestWindow(pts){
+  let s = null, e = null;
+  for(const [t,a] of pts){ if(a > 30){ if(s===null) s = t; e = t; } }
+  return s===null ? [pts[0][0], pts[pts.length-1][0]] : [s, e];
+}
+function moonsetTime(night){
+  let prev = altAz(night.start, night.moon.ra, night.moon.dec, night.lat, night.lon).alt;
+  for(let t = night.start; t <= night.end; t += 10/1440){
+    const a = altAz(t, night.moon.ra, night.moon.dec, night.lat, night.lon).alt;
+    if(prev > 0 && a <= 0) return t;
+    prev = a;
+  }
+  return null;
+}
+
+function framingSVG(obj, gear){
+  const fw = gear.fov[0]*60, fh = gear.fov[1]*60; // Bogenminuten
+  const W = 480, pad = 14;
+  const scale = (W - 2*pad) / fw;
+  const H = Math.round(fh*scale) + 2*pad + 18;
+  const cx = W/2, cy = pad + (H-2*pad-18)/2;
+  const ow = Math.max(3, Math.min(fw, obj.sx)*scale), oh = Math.max(3, Math.min(fh, obj.sy)*scale);
+  const oW = Math.min(fw, obj.sx), oH = Math.min(fh, obj.sy);
+  const fillFrac = Math.round((oW*oH)/(fw*fh)*100);
+  const note = obj.sx > fw || obj.sy > fh
+    ? `Objekt (${obj.sx}′ × ${obj.sy}′) größer als das Sichtfeld – Mosaik oder Verzicht auf Randbereiche nötig.`
+    : (obj.sx < fw*0.25 && obj.sy < fh*0.25
+        ? `Sehr klein im Frame (${obj.sx}′ × ${obj.sy}′). Später croppen oder längere Belichtung, damit Details rauskommen.`
+        : `Passt gut: Objekt füllt etwa ${fillFrac > 100 ? 100 : fillFrac}% des Sichtfelds.`);
+  return `
+  <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--panel2);border-radius:8px">
+    <rect x="${cx-fw*scale/2}" y="${cy-fh*scale/2}" width="${fw*scale}" height="${fh*scale}" fill="#0a0f1e" stroke="var(--accent)" stroke-width="1.5" rx="3"/>
+    <rect x="${cx-fw*scale/2+4}" y="${cy-fh*scale/2-16}" width="34" height="12" fill="var(--accent)" rx="2"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${ow/2}" ry="${oh/2}" fill="var(--accent)" opacity="0.55" stroke="var(--accent)"/>
+    <text x="${cx}" y="${cy - fh*scale/2 - 20}" text-anchor="middle">Dwarf 3 · ${gear.fov[0]}° × ${gear.fov[1]}° (${Math.round(fw)}′ × ${Math.round(fh)}′)</text>
+    <text x="${cx}" y="${H-4}" text-anchor="middle">Objekt ${obj.sx}′ × ${obj.sy}′ · ${fillFrac > 100 ? 100 : fillFrac}% Flächenanteil</text>
+    <text x="${cx-fw*scale/2}" y="${cy-fh*scale/2-4}" font-size="9">Sensor</text>
+  </svg>
+  <div class="factor" style="margin-top:8px">${note}</div>`;
+}
+
+function scoreClass(v){ return v >= 80 ? "s-good" : v >= 50 ? "s-mid" : "s-bad"; }
+function scoreColor(v){ return v >= 80 ? "var(--good)" : v >= 50 ? "var(--mid)" : "var(--bad)"; }
+
+// Aufnahme-Empfehlung für den Dwarf 3 nach Objekttyp
+// Werte nach dwarfastro.com-Settings-Guide: EQ-Modus 60-s-Subs, Galaxien Gain 50,
+// Emissionsnebel mit Duo-Band Gain 80–90, Alt-Az max. 15 s
+function recFor(obj){
+  const type = obj.type;
+  if(type === "Galaxie" || type === "Galaxienhaufen"){
+    return {
+      subs: "60 s Subs im EQ-Modus, 3–6 h Gesamtintegration (Galaxien leben von langer Belichtung)",
+      gain: "Gain 50 – sauberster Hintergrund, dynamische Reserve für die Kernregionen",
+      filter: "Astro-Filter (Duo-Band AUS – er würde das Sternlicht der Galaxie wegfiltern und alles rötlich färben)"
+    };
+  }
+  if(type === "Planetarischer Nebel"){
+    return {
+      subs: "60 s Subs im EQ-Modus, 1–3 h Gesamtintegration, später croppen",
+      gain: "Gain 80–90 – die OIII-Linie verträgt höhere Verstärkung",
+      filter: "Duo-Band AN – planetarische Nebel leuchten in H-beta/OIII, genau was der Filter durchlässt"
+    };
+  }
+  if(type === "Sternhaufen"){
+    return {
+      subs: "10–15 s Subs (Alt-Az-Kappung), 30–60 min reichen meist",
+      gain: "Gain 60–70, helle Sterne nicht überbrennen",
+      filter: "Astro-Filter – Sterne strahlen breitbandig, Duo-Band würde sie abschneiden"
+    };
+  }
+  if(type === "Reflexionsnebel"){
+    return {
+      subs: "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration (Reflexion ist schwach)",
+      gain: "Gain 60–70",
+      filter: "Astro-Filter – Reflexionsnebel leuchten gestreutem Sternlicht, Duo-Band blockt genau das"
+    };
+  }
+  if(type === "Supernovaüberrest"){
+    return {
+      subs: "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration",
+      gain: "Gain 80–90 – H-alpha/OIII-Strukturen brauchen Verstärkung",
+      filter: "Duo-Band AN – Überreste wie der Schleiernebel sind reine Emissionsquellen"
+    };
+  }
+  if(type === "Dunkelnebel"){
+    return {
+      subs: "60 s Subs im EQ-Modus, 3–5 h Gesamtintegration",
+      gain: "Gain 60–70",
+      filter: "Astro-Filter – der Kontrast entsteht nur am wirklich dunklen Himmel, kein Filter rettet ihn"
+    };
+  }
+  // Emissionsnebel (Standardfall)
+  return {
+    subs: obj.mag > 7
+      ? "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration"
+      : "15 s Subs Alt-Az oder 60 s EQ, 60–90 min Gesamtintegration",
+    gain: "Gain 80–90 mit Duo-Band – der Filter drückt den Himmelshintergrund, höherer Gain kostet dann wenig",
+    filter: "Duo-Band AN – zieht H-alpha/OIII aus Lichtverschmutzung und Mondlicht"
+  };
+}
+
+// Favoriten: dauerhaft im Browser gespeichert
+function loadFavs(){
+  try { return new Set(JSON.parse(localStorage.getItem("skyshot_favs") || "[]")); }
+  catch(e){ return new Set(); }
+}
+function saveFavs(f){
+  try { localStorage.setItem("skyshot_favs", JSON.stringify([...f])); } catch(e){}
+}
+let FAVS = loadFavs();
+
+// Jahreszeiten-Hinweis: Objekt kulminiert um Mitternacht, wenn Sonne 12h davor steht
+function seasonHint(obj, lat){
+  const months = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+  const maxAlt = 90 - Math.abs(lat - obj.dec);
+  if(maxAlt <= 0) return "Vom gewählten Standort nie sichtbar – Deklination zu weit südlich.";
+  // Zirkumpolar (Nordhalbkugel): geht nie unter
+  const circumpolar = obj.dec >= 90 - lat;
+  // Sonne-RA = 0h am 21. März, danach ca. 2h/Monat
+  const raBest = (obj.ra + 12) % 24;
+  const dBest = Math.round(raBest/24*365.25);
+  const dWorst = (dBest + 182) % 365;
+  const mBest = months[new Date(2026, 0, 1 + dBest).getMonth()];
+  const mWorst = months[new Date(2026, 0, 1 + dWorst).getMonth()];
+  if(circumpolar)
+    return `Zirkumpolar – geht nie unter, ganzjährig sichtbar. Höchster Stand und dunkelste Nächte: um ${mBest}.`;
+  if(obj.mag > 8.5)
+    return `Am besten: ${mBest} (hoher Stand zu früher Nachtstunde). Schlecht bis unsichtbar: ${mWorst} – tagsüber am Himmel.`;
+  return `Am besten: ${mBest}. Schlecht: ${mWorst} – steht dann tagsüber am Himmel, allenfalls in der Dämmerung knapp zu erahnen.`;
+}
+
+let STATE = { cloud: null };
+
+async function recalc(){
+  const lat = parseFloat($("lat").value) || 52.52;
+  const lon = parseFloat($("lon").value) || 13.40;
+  const dateStr = $("date").value || new Date().toISOString().slice(0,10);
+  const gear = GEARS.dwarf3;
+  const bortle = parseInt($("bortle").value);
+  const night = computeNight(dateStr, lat, lon);
+  STATE.cloud = await fetchCloud(lat, lon, dateStr) || demoCloud(dateStr);
+  const cloud = STATE.cloud;
+  const rainAlert = $("rainAlert");
+  if(cloud.rainRisk >= 30){
+    const peak = cloud.points.reduce((a,b) => b.prob > a.prob ? b : a);
+    rainAlert.style.display = "block";
+    rainAlert.textContent = `🌧️ Achtung: Regenrisiko heute Nacht bis zu ${Math.round(peak.prob)}% (Höhepunkt um ${fmt(peak.jd)} Uhr, ${cloud.source}-Daten). Teleskop nicht unbeaufsichtigt draußen lassen!`;
+  } else {
+    rainAlert.style.display = "none";
+  }
+
+  $("summary").textContent =
+    `${fmtDate(dateStr)} · Standort ${lat.toFixed(2)}°, ${lon.toFixed(2)}° · ` +
+    `Mond ${Math.round(night.moon.illum*100)}% erleuchtet · ` +
+    `Wolken im Schnitt ${cloud.avg}% (${cloud.source}) · Ausrüstung: ${gear.label}, Bortle ${bortle}`;
+
+  const results = CATALOG.filter(o => o[1] !== "Skip").map(o => {
+    const obj = { name: o[0], type: o[1], ra: o[2], dec: o[3], mag: o[4], sx: o[5], sy: o[6], note: o[7], wiki: o[8] };
+    const s = scoreObject(obj, night, cloud, gear, bortle);
+    return { obj, s };
+  }).filter(r => {
+    const q = ($("search").value || "").trim().toLowerCase();
+    if(!q) return true;
+    return (r.obj.name + " " + r.obj.type + " " + (r.obj.note||"")).toLowerCase().includes(q);
+  }).sort((a,b) => {
+    const fa = FAVS.has(a.obj.name) ? 1 : 0, fb = FAVS.has(b.obj.name) ? 1 : 0;
+    return fb - fa || b.s.total - a.s.total;
+  });
+
+  const list = $("list");
+  list.innerHTML = "";
+  results.forEach(({obj, s}) => {
+    const rec = recFor(obj);
+    const card = document.createElement("div");
+    card.className = "card";
+    const fits = obj.sx > gear.fov[0] || obj.sy > gear.fov[1] ? "größer als dein Sichtfeld – Cropping/Mosaik nötig" :
+                 (obj.sx < gear.fov[0]*0.2 && obj.sy < gear.fov[1]*0.2 ? "klein im Frame, viel Platz drumherum" : "passt gut ins Sichtfeld");
+    card.innerHTML = `
+      <div class="row1">
+        <div style="display:flex;gap:10px;align-items:center;min-width:0">
+          <div class="wikiimg" data-wiki="${obj.wiki}" title="Bild: Wikipedia, Credit & Lizenz dort">
+            <div class="wiki-placeholder">🖼️<br />online</div>
+          </div>
+          <div>
+            <div class="name">${obj.name}</div>
+            <div class="meta">${obj.type} · Mag ${obj.mag} · ${obj.sx}′ × ${obj.sy}′ ${obj.note ? "· " + obj.note : ""}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center">
+          <button class="fav-btn ${FAVS.has(obj.name) ? "on" : ""}" data-fav="${obj.name}" title="Favorit">${FAVS.has(obj.name) ? "★" : "☆"}</button>
+          <div class="score ${scoreClass(s.total)}">${s.total}<span style="color:var(--muted);font-weight:400">/100</span></div>
+        </div>
+      </div>
+      <div class="bar"><div style="width:${s.total}%;background:${scoreColor(s.total)}"></div></div>
+      <div class="detail">
+        <h4>Höhenbahn mit Himmelsrichtung (17–06 Uhr)</h4>
+        ${chartSVG(obj, night, cloud)}
+        <div class="wiki-caption" style="margin-top:4px">Gestrichelte Linie: Mondhöhe (rot, wenn er dem Objekt nahe kommt). Dunkle Balken: Bewölkung. Graue Punkte mit Kompassangabe: Himmelsrichtung. ↑↓ Auf-/Untergang.</div>
+        <h4>Warum dieser Score</h4>
+        <div class="factors">
+          <div class="factor"><b>Höhe</b> ${tag(classify(s.pts.Altitude), `Maximum ${Math.round(s.maxAlt)}° um ${fmt(s.bestT)} im ${azName(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)} (Az ${Math.round(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)}°)`)}</div>
+          <div class="factor"><b>Zeitfenster</b> ${tag(classify(s.pts.Zeit), `${Math.round(s.goodTime)} min über 30°`)}</div>
+          <div class="factor"><b>Sichtbarkeit</b> ${tag(classify(s.pts.Sichtbarkeit), `Mag ${obj.mag} vs. Grenzgröße ~${gear.limitMag.toFixed(1)} (Bortle ${bortle})`)}</div>
+          <div class="factor"><b>Mond</b> ${tag(classify(s.pts.Mond), `${Math.round(night.moon.illum*100)}% erleuchtet${night.moon.illum > 0.5 ? ", stört deutlich" : night.moon.illum > 0.2 ? ", stört etwas" : ", kaum störend"}`)}</div>
+          <div class="factor"><b>Wolken</b> ${tag(classify(s.pts.Wolken), `${cloud.avg}% Bewölkung (${cloud.source})`)}</div>
+          <div class="factor"><b>Framing</b> ${tag(classify(s.pts.Framing), s.overflows ? `größer als das Sichtfeld (${obj.sx}′ × ${obj.sy}′) – Mosaik oder Teilframe möglich` : `füllt ${Math.round(s.frac*100)}% des Dwarf-3-Sichtfelds`)}</div>
+          <div class="factor"><b>Jahreszeit</b> ${seasonHint(obj, lat)}</div>
+          <div class="factor"><b>Dunkelheit</b> ${tag(night.dark ? "good" : "mid", night.dark ? "astronomische Dunkelheit gegeben" : "astronomische Dämmerung reicht knapp")}</div>
+        </div>
+        <h4>Aufnahme-Empfehlung (Dwarf 3)</h4>
+        <div class="factors">
+          <div class="factor"><b>Subs & Belichtung</b> ${rec.subs}</div>
+          <div class="factor"><b>Gain</b> ${rec.gain}</div>
+          <div class="factor"><b>Filter</b> ${rec.filter}</div>
+        </div>
+        <h4>Framing mit deinem Dwarf 3</h4>
+        ${framingSVG(obj, gear)}
+        <h4>Passung zur Ausrüstung (${gear.label})</h4>
+        <div class="factor">Sichtfeld ${gear.fov[0]}° × ${gear.fov[1]}° vs. Objektgröße ${obj.sx}′ × ${obj.sy}′ – ${fits}.</div>
+      </div>`;
+    card.addEventListener("click", e => {
+      const favBtn = e.target.closest("[data-fav]");
+      if(favBtn){
+        const name = favBtn.dataset.fav;
+        if(FAVS.has(name)) FAVS.delete(name); else FAVS.add(name);
+        saveFavs(FAVS);
+        recalc();
+        return;
+      }
+      if(e.target.closest(".detail")) return;
+      card.classList.toggle("open");
+    });
+    list.appendChild(card);
+  });
+  loadWikiImages();
+}
+
+// Wikipedia-Referenzbilder: REST-API (CORS-fähig, ohne Key)
+const wikiCache = new Map();
+async function loadWikiImages(){
+  document.querySelectorAll(".wikiimg[data-wiki]").forEach(async el => {
+    const title = el.dataset.wiki;
+    el.removeAttribute("data-wiki");
+    if(!title){ el.innerHTML = "<div class='wiki-placeholder'>Kein Wikipedia-Eintrag hinterlegt.</div>"; return; }
+    try {
+      let data = wikiCache.get(title);
+      if(!data){
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}?redirect=true`);
+        if(!res.ok) throw 0;
+        data = await res.json();
+        wikiCache.set(title, data);
+      }
+      const img = data.thumbnail;
+      if(!img || !img.source) throw 0;
+      const link = data.content_urls ? data.content_urls.desktop.page : "https://en.wikipedia.org/wiki/" + encodeURIComponent(title);
+      el.innerHTML = `<a href="${link}" target="_blank" rel="noopener" title="Bild: Wikipedia/${title} – Credit & Lizenz dort"><img src="${img.source}" alt="${title}" loading="lazy" /></a>`;
+    } catch(e){
+      el.innerHTML = `<div class="wiki-placeholder"> offline</div>`;
+    }
+  });
+}
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  setTimeout(()=> t.style.display = "none", 2500);
+}
+$("geoBtn").addEventListener("click", () => {
+  if(!navigator.geolocation){ toast("Geolocation nicht verfügbar"); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    $("lat").value = p.coords.latitude.toFixed(3);
+    $("lon").value = p.coords.longitude.toFixed(3);
+    recalc();
+  }, () => toast("Standort abgelehnt/nicht verfügbar"));
+});
+$("redBtn").addEventListener("click", e => {
+  document.body.classList.toggle("red");
+  e.target.classList.toggle("active");
+});
+["lat","lon","date","bortle"].forEach(id => $(id).addEventListener("change", recalc));
+$("search").addEventListener("input", recalc);
+$("date").value = new Date().toISOString().slice(0,10);
+$("lat").value = "52.52"; $("lon").value = "13.40";
+recalc();
+</script>
+</body>
+</html>
