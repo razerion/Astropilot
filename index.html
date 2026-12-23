@@ -79,7 +79,7 @@
     border-bottom: 1px solid var(--border);
     background: var(--panel);
   }
-  main { padding: 16px 18px 60px; max-width: 900px; margin: 0 auto; }
+  main { padding: 16px 18px 60px; max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -108,14 +108,16 @@
   .card.open .detail { display: block; }
   .detail h4 { margin: 12px 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
   .factors { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 8px; }
+  .factors.cols2 { grid-template-columns: 1fr 1fr; }
+  .recval { font-size: 1.3rem; font-weight: 800; color: var(--accent); white-space: nowrap; text-align: right; }
   .factor { background: var(--panel2); border-radius: 8px; padding: 8px 10px; font-size: .8rem; }
   .factor b { display: block; }
   .tag { font-weight: 600; }
   .tag.good { color: var(--good); } .tag.mid { color: var(--mid); } .tag.bad { color: var(--bad); }
-  svg text { fill: var(--muted); font-size: 10px; }
+  svg text { fill: var(--muted); }
   .footer-note { color: var(--muted); font-size: .75rem; margin-top: 24px; line-height: 1.5; }
-  .wikiimg { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 8px; overflow: hidden; background: var(--panel2); display: flex; align-items: center; justify-content: center; }
-  .wikiimg img { width: 56px; height: 56px; object-fit: cover; display: block; }
+  .wikiimg { width: 92px; height: 92px; flex: 0 0 92px; border-radius: 10px; overflow: hidden; background: var(--panel2); display: flex; align-items: center; justify-content: center; }
+  .wikiimg img { width: 92px; height: 92px; object-fit: cover; display: block; }
   .wiki-placeholder { color: var(--muted); font-size: 9px; text-align: center; padding: 4px; }
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: .8rem; display: none; }
 </style>
@@ -138,11 +140,15 @@
       <option value="8">Bortle 8 (Innenstadt)</option>
     </select>
     <button id="redBtn">🔴 Nachtmodus</button>
-    <button id="weekBtn">📅 Wochenübersicht</button>
+    <button id="weekBtn">📅 Wetterausblick</button>
   </div>
 </header>
 <div class="rain-alert" id="rainAlert" style="display:none"></div>
 <div class="summary" id="summary">Lade…</div>
+<div style="max-width:900px;margin:14px auto 0;padding:0 18px">
+  <button id="domeBtn" style="width:100%;text-align:left;padding:13px 16px;background:linear-gradient(90deg,var(--panel),var(--panel2));border:2px solid var(--accent);border-radius:12px;color:var(--text);font-size:1.05rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)">🌍 <b>Himmelskuppel</b> – Mond &amp; deine Favoriten <span id="domeState" style="color:var(--accent);float:right;font-weight:700">einblenden ▸</span></button>
+</div>
+<div id="skyOverview" style="display:none;padding:10px 18px 0;max-width:900px;margin:0 auto"></div>
 <main id="list"></main>
 <div class="footer-note">
   Berechnungen laufen lokal im Browser: Sonnen- und Mondstand (niedriggenaue Reihen, ±1–2 min), Objektkoordinaten aus dem eingebetteten Katalog.
@@ -177,7 +183,7 @@ const CATALOG = [
   ["M65","Galaxie",11.321,13.09,9.3,10,3,"Leo-Triplett","Messier 65"],
   ["M66","Galaxie",11.328,12.99,8.9,9,4,"Leo-Triplett","Messier 66"],
   ["M101","Galaxie",14.032,54.35,7.9,29,29,"großes Feld nötig","Pinwheel Galaxy"],
-  ["M106","Galaxie",12.6,40.47,8.4,19,8,"","Messier 106"],
+  ["M106","Galaxie",12.317,40.47,8.4,19,8,"","Messier 106"],
   ["Kugelsternhaufen M4","Kugelsternhaufen",16.393,-26.53,5.6,26,26,"Skorpion, niedrig aus DE","Messier 4"],
   ["Kugelsternhaufen M22","Kugelsternhaufen",18.607,-23.9,5.1,24,24,"niedrig aus DE","Messier 22"],
   ["Omega Centauri","Kugelsternhaufen",13.446,-47.48,3.7,36,36,"Südhimmel, kaum aus DE","Omega Centauri"],
@@ -202,15 +208,15 @@ const CATALOG = [
   ["M64 Black Eye","Galaxie",12.937,21.68,8.5,10,5,"Schwarzes Auge","Messier 64"],
   ["M94","Galaxie",12.847,41.12,8.2,11,9,"","Messier 94"],
   ["M77","Galaxie",2.705,-0.02,9.6,7,6,"Cetus, klein aber aktiv","Messier 77"],
-  ["M74","Galaxie",1.923,15.78,9.4,10,10,"flächenhaft, schwierig","Messier 74"],
+  ["M74","Galaxie",1.612,15.78,9.4,10,10,"flächenhaft, schwierig","Messier 74"],
   ["M100","Galaxie",12.381,15.82,9.3,7,6,"Virgo-Haufen","Messier 100"],
   ["Nadelgalaxie","Galaxie",12.619,25.99,9.6,16,3,"NGC 4565 – Kanten-on, sehr flach","NGC 4565"],
   ["NGC 891","Galaxie",2.564,42.35,9.9,13,3,"Kanten-on, Staubband","NGC 891"],
   ["M34","Sternhaufen",2.71,42.78,5.5,35,35,"Perseus, Fernglas-Hit","Messier 34"],
   ["M36","Sternhaufen",5.608,34.14,6.3,12,12,"Auriga","Messier 36"],
-  ["M37","Sternhaufen",5.712,32.55,6.2,25,25,"Auriga, schönster der drei","Messier 37"],
+  ["M37","Sternhaufen",5.873,32.55,6.2,25,25,"Auriga, schönster der drei","Messier 37"],
   ["M38","Sternhaufen",5.481,35.85,7.4,21,21,"Auriga","Messier 38"],
-  ["M46","Sternhaufen",7.302,-14.82,6.1,27,27,"mit kleinem Planetarischen NGC 2438","Messier 46"],
+  ["M46","Sternhaufen",7.697,-14.82,6.1,27,27,"mit kleinem Planetarischen NGC 2438","Messier 46"],
   ["M47","Sternhaufen",7.606,-14.48,5.7,25,25,"","Messier 47"],
   ["M67","Sternhaufen",8.855,11.81,6.1,25,25,"alter, gelblicher Haufen","Messier 67"],
   ["Kleiderbügel","Sternhaufen",19.386,20.13,3.6,60,60,"Cr 399 – Fernglas-Asterismus","Collinder 399"],
@@ -281,8 +287,8 @@ function altAz(jdv, raH, dec, lat, lon){
   const H = rad(norm360(lst - raH*15));
   const φ = rad(lat), δ = rad(dec);
   const alt = Math.asin(Math.sin(φ)*Math.sin(δ) + Math.cos(φ)*Math.cos(δ)*Math.cos(H));
-  const az = norm360(deg(Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(φ) - Math.tan(δ)*Math.cos(φ))));
-  return { alt: deg(alt), az: 360 - az }; // az von N über O
+  const azS = deg(Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(φ) - Math.tan(δ)*Math.cos(φ)));
+  return { alt: deg(alt), az: norm360(azS + 180) }; // az von N über O (Meeus: A von S, westwärts)
 }
 function angularSep(a1,d1,a2,d2){
   // RA in Stunden
@@ -369,10 +375,10 @@ function scoreObject(obj, night, cloud, gear, bortle){
     // Größer als das Sichtfeld: nicht automatisch schlecht – Mosaik/Crop ist möglich
     const over = (obj.sx*obj.sy)/(fw*fh);
     pts.Framing = over > 4 ? 65 : 80;
-  } else if(frac >= 0.3){
-    pts.Framing = 100; // Süßpunkt: füllt 30–100 % des Frames
+  } else if(frac >= 0.15){
+    pts.Framing = 100; // füllt mindestens 15 % des Frames – genug Signal
   } else {
-    pts.Framing = Math.round(25 + frac/0.3 * 75); // sehr klein = deutlich schlechter
+    pts.Framing = Math.round(25 + frac/0.15 * 75); // unter 15 % Flächenanteil = deutlich schlechter
   }
   const total = Math.round(
     0.20*pts.Altitude + 0.13*pts.Zeit + 0.18*pts.Sichtbarkeit +
@@ -406,6 +412,101 @@ function fmtDate(dateStr){
   return new Date(dateStr+"T12:00:00").toLocaleDateString("de-DE",{weekday:"long", day:"numeric", month:"long"});
 }
 
+// Himmelskuppel: Polarplot, Azimut im Kreis, Höhe als Radius
+function isDark(t, lat, lon){
+  const s = sunRaDec(t);
+  return altAz(t, s.ra, s.dec, lat, lon).alt < -18;
+}
+function skyPlot(obj, night){
+  const W = 320, cx = W/2, cy = W/2, R = 145;
+  const px = (alt, az) => {
+    const r = R*(1 - Math.max(-4, alt)/90);
+    const a = rad(az);
+    return [cx + r*Math.sin(a), cy - r*Math.cos(a)];
+  };
+  let svg = `<svg viewBox="0 0 ${W} ${W}" width="100%" style="background:var(--panel2);border-radius:8px">`;
+  [0, 30, 60, 90].forEach(a => {
+    svg += `<circle cx="${cx}" cy="${cy}" r="${R*(1 - a/90)}" fill="none" stroke="var(--border)"/>`;
+  });
+  [30, 60].forEach(a => {
+    svg += `<text x="${cx+3}" y="${(cy - R*(1 - a/90) + 12).toFixed(1)}" font-size="7" opacity="0.8">${a}°</text>`;
+  });
+  svg += `<text x="${cx-16}" y="${cy+3}" font-size="7" opacity="0.9">Zenit 90°</text>`;
+  svg += `<text x="${cx-30}" y="${(cy+R-5).toFixed(1)}" font-size="7" opacity="0.8">Horizont (0°)</text>`;
+  // Himmelsrichtungen am Horizont (N oben, O rechts, S unten, W links)
+  [["N",0],["O",90],["S",180],["W",270]].forEach(([n,a]) => {
+    const [lx, ly] = px(3.5, a);
+    svg += `<text x="${(lx-2).toFixed(1)}" y="${(ly+2.5).toFixed(1)}" font-size="8" font-weight="700" fill="var(--text)" opacity="0.9">${n}</text>`;
+  });
+  // Pfade abtasten
+  const op = [], mp = [];
+  const mSep = angularSep(obj.ra, obj.dec, night.moon.ra, night.moon.dec);
+  const dw = darkWindow(night, night.lat, night.lon);
+  for(let t = night.start; t <= night.end + 1e-9; t += 15/1440){
+    const oo = altAz(t, obj.ra, obj.dec, night.lat, night.lon);
+    op.push([t, ...px(oo.alt, oo.az), oo.alt, isDark(t, night.lat, night.lon)]);
+    const mm = altAz(t, night.moon.ra, night.moon.dec, night.lat, night.lon);
+    mp.push([t, ...px(mm.alt, mm.az), mm.alt]);
+  }
+  const path = pts => pts.map((p,i) => (i?"L":"M") + p[1].toFixed(1) + " " + p[2].toFixed(1)).join(" ");
+  svg += `<path d="${path(mp)}" fill="none" stroke="${mSep < 40 && night.moon.illum > 0.3 ? "var(--bad)" : "var(--muted)"}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.85"/>`;
+  // Labels mit Kollisionsprüfung platzieren
+  const placed = [];
+  const tryLabel = (x, y, text, fill, force) => {
+    const w = text.length*4.0 + 4, h = 10;
+    if(!force && placed.some(p => Math.abs(x - p.x) < (w + p.w)/2 && Math.abs(y - p.y) < (h + p.h)/2)) return;
+    placed.push({ x, y, w, h });
+    svg += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="7" fill="${fill}">${text}</text>`;
+  };
+  // Mond Auf-/Untergang mit Pfeil (wichtigste Labels, immer gezeichnet)
+  const mUp = mp.filter(p => p[3] > 0);
+  if(mUp.length){
+    const f = mUp[0], l = mUp[mUp.length-1];
+    if(f[0] > night.start + 20/1440){
+      svg += `<text x="${(f[1]-14).toFixed(1)}" y="${(f[2]+4).toFixed(1)}" font-size="9" font-weight="700" fill="${mSep < 40 && night.moon.illum > 0.3 ? "var(--bad)" : "var(--muted)"}">↑${fmt(f[0]).slice(0,2)}h</text>`;
+      placed.push({ x: f[1]-14, y: f[2]+4, w: 26, h: 11 });
+    }
+    if(l[0] < night.end - 20/1440){
+      svg += `<text x="${(l[1]-14).toFixed(1)}" y="${(l[2]+4).toFixed(1)}" font-size="9" font-weight="700" fill="${mSep < 40 && night.moon.illum > 0.3 ? "var(--bad)" : "var(--muted)"}">↓${fmt(l[0]).slice(0,2)}h</text>`;
+      placed.push({ x: l[1]-14, y: l[2]+4, w: 26, h: 11 });
+    }
+  }
+  // Objektspur: dunkelgrau in Dämmerung/Tageslicht, orange in echter Dunkelheit
+  const segs = { day: [], night: [] };
+  for(let i = 0; i < op.length; i++){
+    const p = op[i];
+    const arr = p[4] ? segs.night : segs.day;
+    arr.push(((i === 0 || op[i-1][4] !== p[4]) ? "M" : "L") + p[1].toFixed(1) + " " + p[2].toFixed(1));
+  }
+  if(segs.day.length) svg += `<path d="${segs.day.join(" ")}" fill="none" stroke="#565d66" stroke-width="2"/>`;
+  if(segs.night.length) svg += `<path d="${segs.night.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.55"/>`;
+  // Bestfenster: Höhe über 30° UND echte Dunkelheit
+  let best = "", inBest = false;
+  for(let i = 1; i < op.length; i++){
+    const t = op[i][0];
+    const isBest = op[i][3] > 30 && (!dw || (t >= dw.start && t <= dw.end));
+    if(isBest){
+      best += (inBest ? "" : "M" + op[i-1][1].toFixed(1) + " " + op[i-1][2].toFixed(1));
+      best += "L" + op[i][1].toFixed(1) + " " + op[i][2].toFixed(1);
+      inBest = true;
+    } else inBest = false;
+  }
+  if(best) svg += `<path d="${best}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>`;
+  // Zeitmarken am Graphen: alle 2 Stunden, Labels nur wenn Platz frei ist
+  for(let t = Math.ceil(night.start*12)/12; t <= night.end; t += 1/12){
+    const o = op.reduce((a,b) => Math.abs(b[0]-t) < Math.abs(a[0]-t) ? b : a);
+    const m = mp.reduce((a,b) => Math.abs(b[0]-t) < Math.abs(a[0]-t) ? b : a);
+    svg += `<circle cx="${o[1].toFixed(1)}" cy="${o[2].toFixed(1)}" r="2.2" fill="var(--accent)"/>`;
+    tryLabel(o[1]+5, o[2]+3, fmt(t).slice(0,2) + "h", "var(--text)");
+    if(m[3] > 0){
+      svg += `<circle cx="${m[1].toFixed(1)}" cy="${m[2].toFixed(1)}" r="2" fill="${mSep < 40 && night.moon.illum > 0.3 ? "var(--bad)" : "var(--muted)"}"/>`;
+      const dx = m[1] - cx, dy = m[2] - cy, len = Math.hypot(dx, dy) || 1;
+      tryLabel(m[1] + dx/len*9 - 6, m[2] + dy/len*9 + 3, "☽" + fmt(t).slice(0,2) + "h", mSep < 40 && night.moon.illum > 0.3 ? "var(--bad)" : "var(--muted)");
+    }
+  }
+  svg += `<text x="8" y="${W-4}" font-size="6" opacity="0.7">Rand = Horizont, Mitte = Zenit</text></svg>`;
+  return svg;
+}
 function azName(az){
   const dirs = [["N",0],["NO",45],["O",90],["SO",135],["S",180],["SW",225],["W",270],["NW",315]];
   let best = "N", bd = 999;
@@ -497,7 +598,7 @@ function moonsetTime(night){
   return null;
 }
 
-function framingSVG(obj, gear){
+function framingSVG(obj, gear, h){
   const fw = gear.fov[0]*60, fh = gear.fov[1]*60; // Bogenminuten
   const W = 480, pad = 14;
   const scale = (W - 2*pad) / fw;
@@ -511,14 +612,21 @@ function framingSVG(obj, gear){
     : (obj.sx < fw*0.25 && obj.sy < fh*0.25
         ? `Sehr klein im Frame (${obj.sx}′ × ${obj.sy}′). Später croppen oder längere Belichtung, damit Details rauskommen.`
         : `Passt gut: Objekt füllt etwa ${fillFrac > 100 ? 100 : fillFrac}% des Sichtfelds.`);
+  if(h){ // kompakte Kachel-Version, quadratisch in Bildhöhe
+    const S = h, c2 = S/2, sc = (S - 10)/Math.max(fw, fh);
+    return `<div style="flex:0 0 auto;height:${h}px;width:${h}px;background:var(--panel2);border-radius:8px;overflow:hidden" title="${note}">
+    <svg viewBox="0 0 ${S} ${S}" width="${h}" height="${h}">
+      <rect x="${(c2 - fw*sc/2).toFixed(1)}" y="${(c2 - fh*sc/2).toFixed(1)}" width="${(fw*sc).toFixed(1)}" height="${(fh*sc).toFixed(1)}" fill="#0a0f1e" stroke="var(--accent)" stroke-width="1.2" rx="3"/>
+      <ellipse cx="${c2}" cy="${c2}" rx="${(Math.max(2, Math.min(fw, obj.sx))*sc/2).toFixed(1)}" ry="${(Math.max(2, Math.min(fh, obj.sy))*sc/2).toFixed(1)}" fill="var(--accent)" opacity="0.55" stroke="var(--accent)"/>
+      <text x="${S/2}" y="${S-3}" text-anchor="middle" font-size="8" fill="var(--muted)">${fillFrac > 100 ? ">100" : fillFrac}%</text>
+    </svg></div>`;
+  }
   return `
   <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--panel2);border-radius:8px">
     <rect x="${cx-fw*scale/2}" y="${cy-fh*scale/2}" width="${fw*scale}" height="${fh*scale}" fill="#0a0f1e" stroke="var(--accent)" stroke-width="1.5" rx="3"/>
-    <rect x="${cx-fw*scale/2+4}" y="${cy-fh*scale/2-16}" width="34" height="12" fill="var(--accent)" rx="2"/>
     <ellipse cx="${cx}" cy="${cy}" rx="${ow/2}" ry="${oh/2}" fill="var(--accent)" opacity="0.55" stroke="var(--accent)"/>
-    <text x="${cx}" y="${cy - fh*scale/2 - 20}" text-anchor="middle">Dwarf 3 · ${gear.fov[0]}° × ${gear.fov[1]}° (${Math.round(fw)}′ × ${Math.round(fh)}′)</text>
-    <text x="${cx}" y="${H-4}" text-anchor="middle">Objekt ${obj.sx}′ × ${obj.sy}′ · ${fillFrac > 100 ? 100 : fillFrac}% Flächenanteil</text>
-    <text x="${cx-fw*scale/2}" y="${cy-fh*scale/2-4}" font-size="9">Sensor</text>
+    <text x="${cx}" y="${cy - fh*scale/2 - 6}" text-anchor="middle" font-size="10">Dwarf 3 · ${gear.fov[0]}° × ${gear.fov[1]}° (${Math.round(fw)}′ × ${Math.round(fh)}′)</text>
+    <text x="${cx}" y="${H-4}" text-anchor="middle" font-size="10">Objekt ${obj.sx}′ × ${obj.sy}′ · ${fillFrac > 100 ? 100 : fillFrac}% Flächenanteil</text>
   </svg>
   <div class="factor" style="margin-top:8px">${note}</div>`;
 }
@@ -535,42 +643,48 @@ function recFor(obj){
     return {
       subs: "60 s Subs im EQ-Modus, 3–6 h Gesamtintegration (Galaxien leben von langer Belichtung)",
       gain: "Gain 50 – sauberster Hintergrund, dynamische Reserve für die Kernregionen",
-      filter: "Astro-Filter (Duo-Band AUS – er würde das Sternlicht der Galaxie wegfiltern und alles rötlich färben)"
+      filter: "Astro-Filter (Duo-Band AUS – er würde das Sternlicht der Galaxie wegfiltern und alles rötlich färben)",
+      subsBig: "60s", gainBig: "50", filterBig: "ASTRO"
     };
   }
   if(type === "Planetarischer Nebel"){
     return {
       subs: "60 s Subs im EQ-Modus, 1–3 h Gesamtintegration, später croppen",
       gain: "Gain 80–90 – die OIII-Linie verträgt höhere Verstärkung",
-      filter: "Duo-Band AN – planetarische Nebel leuchten in H-beta/OIII, genau was der Filter durchlässt"
+      filter: "Duo-Band AN – planetarische Nebel leuchten in H-beta/OIII, genau was der Filter durchlässt",
+      subsBig: "60s", gainBig: "80–90", filterBig: "DUO"
     };
   }
-  if(type === "Sternhaufen"){
+  if(type === "Sternhaufen" || type === "Kugelsternhaufen"){
     return {
       subs: "10–15 s Subs (Alt-Az-Kappung), 30–60 min reichen meist",
       gain: "Gain 60–70, helle Sterne nicht überbrennen",
-      filter: "Astro-Filter – Sterne strahlen breitbandig, Duo-Band würde sie abschneiden"
+      filter: "No filter – helle Sterne sind breitbandig und kurz belichtet, ohne Glas hast du maximale Lichtausbeute",
+      subsBig: "15s", gainBig: "60–70", filterBig: "NO FILTER"
     };
   }
   if(type === "Reflexionsnebel"){
     return {
       subs: "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration (Reflexion ist schwach)",
       gain: "Gain 60–70",
-      filter: "Astro-Filter – Reflexionsnebel leuchten gestreutem Sternlicht, Duo-Band blockt genau das"
+      filter: "Astro-Filter – Reflexionsnebel leuchten gestreutem Sternlicht, Duo-Band blockt genau das",
+      subsBig: "60s", gainBig: "60–70", filterBig: "ASTRO"
     };
   }
   if(type === "Supernovaüberrest"){
     return {
       subs: "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration",
       gain: "Gain 80–90 – H-alpha/OIII-Strukturen brauchen Verstärkung",
-      filter: "Duo-Band AN – Überreste wie der Schleiernebel sind reine Emissionsquellen"
+      filter: "Duo-Band AN – Überreste wie der Schleiernebel sind reine Emissionsquellen",
+      subsBig: "60s", gainBig: "80–90", filterBig: "DUO"
     };
   }
   if(type === "Dunkelnebel"){
     return {
       subs: "60 s Subs im EQ-Modus, 3–5 h Gesamtintegration",
       gain: "Gain 60–70",
-      filter: "Astro-Filter – der Kontrast entsteht nur am wirklich dunklen Himmel, kein Filter rettet ihn"
+      filter: "Astro-Filter – der Kontrast entsteht nur am wirklich dunklen Himmel, kein Filter rettet ihn",
+      subsBig: "60s", gainBig: "60–70", filterBig: "ASTRO"
     };
   }
   // Emissionsnebel (Standardfall)
@@ -579,7 +693,8 @@ function recFor(obj){
       ? "60 s Subs im EQ-Modus, 2–4 h Gesamtintegration"
       : "15 s Subs Alt-Az oder 60 s EQ, 60–90 min Gesamtintegration",
     gain: "Gain 80–90 mit Duo-Band – der Filter drückt den Himmelshintergrund, höherer Gain kostet dann wenig",
-    filter: "Duo-Band AN – zieht H-alpha/OIII aus Lichtverschmutzung und Mondlicht"
+    filter: "Duo-Band AN – zieht H-alpha/OIII aus Lichtverschmutzung und Mondlicht",
+    subsBig: obj.mag > 7 ? "60s" : "15s", gainBig: "80–90", filterBig: "DUO"
   };
 }
 
@@ -659,33 +774,411 @@ async function renderWeek(){
   const lon = parseFloat($("lon").value) || 13.40;
   const start = $("date").value || new Date().toISOString().slice(0,10);
   const clouds = await fetchWeekCloud(lat, lon, start);
-  let html = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px">`;
+  // Besten Tag ermitteln: wenig Wolken, wenig Regen, wenig Mond, echte Finsternis
+  const nightScores = [];
   for(let i = 0; i < 7; i++){
     const d = addDays(start, i);
     const night = computeNight(d, lat, lon);
-    const c = clouds[i];
+    const c = clouds[i] || demoCloud(d);
     const dw = darkWindow(night, lat, lon);
+    const score = (100 - c.avg) * 0.4 + (100 - c.rainRisk) * 0.3 + (100 - Math.round(night.moon.illum*100)) * 0.3 + (dw ? 10 : 0);
+    nightScores.push({ i, d, night, c, dw, score });
+  }
+  const bestIdx = nightScores.reduce((a,b) => b.score > a.score ? b : a).i;
+  let html = `<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px">`;
+  nightScores.forEach((ns, i) => {
+    const { d, night, c, dw } = ns;
+    const isBest = i === bestIdx;
     const ms = moonsetTime(night);
     const dt = new Date(d + "T12:00:00");
     const wd = dt.toLocaleDateString("de-DE", { weekday: "long" });
     const dd = dt.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
     const moonC = night.moon.illum > 0.6 ? "var(--bad)" : night.moon.illum > 0.25 ? "var(--mid)" : "var(--good)";
     const cloudC = c.avg > 60 ? "var(--bad)" : c.avg > 30 ? "var(--mid)" : "var(--good)";
-    html += `<div class="card" style="cursor:default">
-      <div class="name" style="font-size:.92rem">${wd}</div>
+    html += `<div class="card" style="cursor:${isBest ? "pointer" : "default"}${isBest ? ";border:2px solid var(--accent);background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:0 0 14px rgba(255,148,64,.35)" : ""}">
+      <div class="row1"><div><div class="name" style="font-size:.92rem">${wd}${isBest ? ' <span style="color:var(--accent);font-size:.7rem;vertical-align:middle;border:1px solid var(--accent);border-radius:6px;padding:1px 6px;font-weight:700;white-space:nowrap;display:inline-block">★ BESTE NACHT</span>' : ""}</div></div></div>
       <div class="meta" style="margin-bottom:8px">${dd}</div>
       <div style="font-size:.8rem;line-height:1.7">
         <div>☽ Mond: <b style="color:${moonC}">${Math.round(night.moon.illum*100)}%</b> <span style="color:var(--muted)">${moonPhaseName(night.moon.illum)}</span></div>
         <div>${ms ? "Monduntergang <b>" + fmt(ms) + "</b>" : "Mond die ganze Nacht oben/nicht auf"}</div>
-        <div>☁ Bewölkung: <b style="color:${cloudC}">${Math.round(c.avg)}%</b> (max.)</div>
+        <div>☁ Bewölkung: <b style="color:${cloudC}">${Math.round(c.avg)}%</b>&nbsp;(max.)</div>
         <div>🌧️ Regenrisiko: <b style="color:${c.rainRisk >= 50 ? "var(--bad)" : c.rainRisk >= 30 ? "var(--mid)" : "var(--good)"}">${Math.round(c.rainRisk)}%</b></div>
-        <div>🌑 Dunkelheit: <b>${dw ? fmt(dw.start) + " – " + fmt(dw.end) : "keine echte Finsternis"}</b></div>
+        <div>🌑 Dunkelheit: <b style="white-space:nowrap">${dw ? fmt(dw.start) + "\u00a0–\u00a0" + fmt(dw.end) : "keine echte Finsternis"}</b></div>
       </div>
     </div>`;
-  }
-  html += `</div><div class="wiki-caption" style="margin-top:10px">Mond- und Finsternisfenster: lokale Zeit, ±2 min Rechengenauigkeit. Bewölkung/Regen: Tageswerte (${clouds[0].source}). Tagesansicht für Objekt-Details über 📅 erreichen.</div>`;
+  });
+  html += `</div>`;
   $("list").innerHTML = html;
-  $("summary").textContent = `Wochenübersicht (Wetter & Mond) · ${lat.toFixed(2)}°, ${lon.toFixed(2)}° · nochmal auf 📅 klicken für die Tagesansicht`;
+  $("summary").textContent = `Wetterausblick (Wetter & Mond) · ${lat.toFixed(2)}°, ${lon.toFixed(2)}° · nochmal auf 📅 klicken für die Tagesansicht`;
+}
+
+// ---------- Planetenpositionen (vereinfachte Kepler-Bahnen, ~Bogenminuten genau) ----------
+function planetRaDec(name, jdv){
+  const d = jdv - 2451543.5;
+  let N, ii, w, a, e, M;
+  if(name === "Merkur"){ N = 48.3313 + 3.24587e-5*d; ii = 7.0047; w = 29.1241 + 1.01444e-5*d; a = 0.387098; e = 0.205635 + 5.59e-10*d; M = 168.6562 + 4.0923344368*d; }
+  else if(name === "Venus"){ N = 76.6799 + 2.4659e-7*d; ii = 3.3946; w = 54.8910 + 1.38374e-5*d; a = 0.723330; e = 0.006773; M = 48.0052 + 1.6021302244*d; }
+  else if(name === "Mars"){ N = 49.5574 + 2.11079e-5*d; ii = 1.8497; w = 286.5016 + 2.92961e-5*d; a = 1.523688; e = 0.093405; M = 18.6021 + 0.5240207766*d; }
+  else if(name === "Jupiter"){ N = 100.4542 + 2.76854e-7*d; ii = 1.3030; w = 273.8777 + 1.64505e-5*d; a = 5.20256; e = 0.048498; M = 19.8950 + 0.0830853001*d; }
+  else { N = 113.6634 + 2.38980e-5*d; ii = 2.4886; w = 339.3939 + 2.97661e-5*d; a = 9.55475; e = 0.055546; M = 316.9670 + 0.0334442282*d; }
+  M = norm360(M);
+  let E = M + deg(e)*Math.sin(rad(M))*(1 + e*Math.cos(rad(M)));
+  for(let k = 0; k < 3; k++) E = E - (E - deg(e)*Math.sin(rad(E)) - M)/(1 - e*Math.cos(rad(E)));
+  const xv = a*(Math.cos(rad(E)) - e), yv = a*Math.sqrt(1 - e*e)*Math.sin(rad(E));
+  const v = deg(Math.atan2(yv, xv)), r = Math.hypot(xv, yv);
+  const xh = r*(Math.cos(rad(N))*Math.cos(rad(v+w)) - Math.sin(rad(N))*Math.sin(rad(v+w))*Math.cos(rad(ii)));
+  const yh = r*(Math.sin(rad(N))*Math.cos(rad(v+w)) + Math.cos(rad(N))*Math.sin(rad(v+w))*Math.cos(rad(ii)));
+  const zh = r*Math.sin(rad(v+w))*Math.sin(rad(ii));
+  // Sonne (geozentrisch): Schlyter-Näherung
+  const ws = 282.9404 + 4.70935e-5*d, Ms = norm360(356.0470 + 0.9856002585*d);
+  const rs = 1.00014 - 0.01671*Math.cos(rad(Ms)) - 0.00014*Math.cos(rad(2*Ms));
+  const lons = norm360(Ms + ws);
+  const xs = rs*Math.cos(rad(lons)), ys = rs*Math.sin(rad(lons));
+  const xg = xh + xs, yg = yh + ys, zg = zh;
+  const ecl = rad(23.4397);
+  const rho = Math.hypot(xg, yg, zg);
+  const yq = yg*Math.cos(ecl) - zg*Math.sin(ecl);
+  const zq = (yg*Math.sin(ecl) + zg*Math.cos(ecl))/rho;
+  const ra = deg(Math.atan2(yq, xg))/15;
+  const dec = deg(Math.asin(Math.max(-1, Math.min(1, zq))));
+  return { ra: (ra+24)%24, dec };
+}
+const PLANETS = [
+  ["Merkur", "#a08fc9", "Me"],
+  ["Venus", "#c9a0e8", "Ve"],
+  ["Mars", "#8f6fd4", "Ma"],
+  ["Jupiter", "#b78fe8", "Ju"],
+  ["Saturn", "#7d5fb8", "Sa"]
+];
+let SHOW_MOON = true;
+let SHOW_STARS = true;
+// Helle Sterne (RA in Grad, Dekl, Scheinbare Helligkeit)
+const BRIGHT_STARS = [
+  [2.1,29.1,2.06],[2.3,59.1,2.27],[2.4,-45.7,3.88],[3.3,15.2,2.83],[4.9,-8.8,3.56],[6.4,-77.3,2.80],[6.6,-42.3,2.39],[6.6,-43.7,3.94],[9.2,53.9,3.66],[9.8,30.9,3.27],
+  [10.1,56.5,2.23],[10.9,-18.0,2.04],[12.3,57.8,3.44],[14.2,60.7,2.47],[14.2,38.5,3.87],[16.5,-46.7,3.31],[17.1,-10.2,3.45],[17.4,35.6,2.06],[17.1,-55.2,3.92],[21.0,-8.2,3.60],
+  [21.5,60.2,2.68],[38.0,89.3,2.02],[22.1,-43.3,3.41],[22.9,15.3,3.62],[22.8,-49.1,3.95],[24.5,48.6,3.57],[24.4,-57.2,0.46],[26.0,-15.9,3.50],[27.9,-10.3,3.73],[28.6,63.7,3.38],
+  [28.3,29.6,3.41],[28.7,20.8,2.64],[29.0,-51.6,3.70],[30.9,72.4,3.98],[29.7,-61.6,2.86],[31.0,42.3,2.26],[31.8,23.5,2.00],[32.4,35.0,3.00],[34.1,-51.5,3.56],[34.8,-3.0,3.04],
+  [40.8,3.2,3.47],[42.7,55.9,3.76],[42.5,27.3,3.63],[43.6,52.8,3.95],[44.1,-8.9,3.89],[44.6,-40.3,3.24],[45.6,4.1,2.53],[46.2,53.5,2.93],[46.3,38.8,3.39],[47.0,41.0,2.12],
+  [47.4,44.9,3.80],[48.0,-29.0,3.87],[49.9,-21.8,3.69],[51.1,49.9,1.79],[51.2,9.0,3.60],[51.8,9.7,3.74],[53.2,-9.5,3.73],[55.7,47.8,3.01],[56.1,32.3,3.83],[56.3,42.6,3.77],
+  [55.8,-9.8,3.54],[56.2,24.1,3.70],[56.5,24.4,3.87],[56.9,24.1,2.87],[56.0,-64.8,3.85],[57.3,24.1,3.63],[58.5,31.9,2.85],[56.8,-74.2,3.24],[59.5,40.0,2.89],[59.5,-13.5,2.95],
+  [60.2,12.5,3.47],[60.8,6.0,3.91],[63.5,-42.3,3.86],[63.6,-62.5,3.35],[64.9,15.6,3.65],[64.5,-33.8,3.56],[65.7,17.5,3.76],[66.0,-34.0,3.96],[67.2,19.2,3.53],[67.1,16.0,3.84],
+  [67.2,15.9,3.40],[69.0,16.5,0.85],[69.1,-3.4,3.93],[68.9,-30.6,3.82],[68.5,-55.0,3.27],[69.5,-14.3,3.87],[72.5,7.0,3.19],[72.8,5.6,3.69],[73.6,2.4,3.72],[74.2,33.2,2.69],
+  [75.5,43.8,2.99],[75.6,41.1,3.75],[76.6,41.2,3.17],[76.4,-22.4,3.19],[77.0,-5.1,2.79],[78.2,-16.2,3.31],[79.2,46.0,0.08],[78.6,-8.2,0.12],[79.4,-6.8,3.60],[81.1,-2.4,3.36],
+  [81.3,6.3,1.64],[81.6,28.6,1.65],[82.1,-20.8,2.84],[83.0,-0.3,2.23],[82.8,-35.5,3.87],[83.2,-17.8,2.58],[83.8,9.9,3.54],[83.9,-5.9,2.77],[84.1,-1.2,1.70],[84.4,21.1,3.00],
+  [83.4,-62.5,3.76],[84.7,-2.6,3.81],[85.2,-1.9,2.05],[84.9,-34.1,2.64],[86.1,-22.4,3.60],[86.7,-14.8,3.55],[86.9,-9.7,2.06],[87.9,39.1,3.97],[86.8,-51.1,3.85],[87.8,-20.9,3.81],
+  [87.7,-35.8,3.12],[88.8,7.4,0.50],[89.9,54.3,3.72],[89.1,-14.2,3.71],[89.9,44.9,1.90],[89.9,37.2,2.62],[89.8,-42.8,3.96],[93.7,22.5,3.28],[93.7,-6.3,3.98],[95.1,-30.1,3.02],
+  [95.7,22.5,2.88],[95.7,-18.0,1.98],[95.5,-33.4,3.85],[96.0,-52.7,-0.72],[99.4,16.4,1.93],[99.2,-19.3,3.95],[99.4,-43.2,3.17],[101.0,25.1,2.98],[101.3,12.9,3.36],[101.3,-16.7,-1.46],
+  [102.5,-32.5,3.96],[103.2,34.0,3.60],[102.0,-61.9,3.27],[102.5,-50.6,2.93],[103.5,-24.2,3.87],[104.7,-29.0,1.50],[105.4,-27.9,3.47],[106.0,20.6,3.79],[105.8,-23.8,3.02],[107.1,-26.4,1.84],
+  [107.2,-70.5,3.78],[108.7,-26.8,3.85],[109.5,16.5,3.58],[109.3,-37.1,2.70],[110.0,22.0,3.53],[109.2,-68.0,3.98],[111.4,27.8,3.79],[111.0,-29.3,2.45],[111.8,8.3,2.90],[112.3,-43.3,3.25],
+  [113.7,31.9,2.88],[113.7,31.9,1.98],[114.8,5.2,0.38],[115.3,-9.6,3.93],[116.1,24.4,3.57],[116.3,28.0,1.14],[116.0,-29.0,3.96],[116.3,-38.0,3.61],[115.5,-72.6,3.95],[117.3,-24.9,3.34],
+  [118.1,-40.6,3.73],[119.2,-53.0,3.47],[120.9,-40.0,2.25],[121.9,-24.3,2.81],[122.4,-47.3,1.78],[124.1,9.2,3.52],[125.6,-59.5,1.86],[126.4,-3.9,3.90],[127.6,60.7,3.36],[126.4,-66.1,3.77],
+  [130.0,-35.3,3.97],[130.2,-46.6,3.84],[130.1,-52.9,3.62],[131.2,18.2,3.94],[130.9,-33.2,3.68],[131.7,6.4,3.38],[131.2,-54.7,1.96],[131.5,-46.0,3.91],[133.8,5.9,3.11],[134.8,48.0,3.14],
+  [133.8,-60.6,3.84],[135.2,41.8,3.97],[135.9,47.2,3.60],[136.0,-47.1,3.75],[137.0,-43.4,2.21],[137.7,-59.0,3.44],[137.8,-62.3,3.97],[138.6,2.3,3.88],[138.3,-69.7,1.68],[139.7,36.8,3.82],
+  [139.3,-59.3,2.25],[140.3,34.4,3.13],[140.5,-55.0,2.50],[141.9,-8.7,1.98],[142.9,63.1,3.67],[143.2,51.7,3.17],[142.7,-40.5,3.60],[142.8,-57.0,3.13],[145.0,-1.1,3.91],[145.3,9.9,3.52],
+  [146.5,23.8,2.98],[146.3,-62.5,3.69],[147.7,59.0,3.80],[146.8,-65.1,3.01],[148.2,26.0,3.88],[149.2,-54.6,3.54],[151.8,16.8,3.52],[152.1,12.0,1.35],[152.6,-12.4,3.61],[153.7,-42.1,3.85],
+  [154.2,23.4,3.44],[154.3,42.9,3.45],[153.4,-70.0,3.32],[154.3,-61.3,3.40],[155.0,19.8,2.61],[155.0,19.8,3.80],[155.6,41.5,3.05],[156.5,-16.8,3.81],[157.0,-58.7,3.82],[158.2,9.3,3.85],
+  [158.0,-61.7,3.32],[159.3,-48.2,3.84],[160.7,-64.4,2.76],[161.7,-49.4,2.69],[162.4,-16.2,3.11],[163.3,34.2,3.83],[163.4,-58.9,3.78],[165.5,56.4,2.37],[165.9,61.8,1.79],[167.4,44.5,3.01],
+  [167.1,-59.0,3.91],[168.5,20.5,2.56],[168.6,15.4,3.34],[169.6,33.1,3.48],[169.8,-14.8,3.56],[170.3,-54.5,3.89],[171.0,10.5,3.94],[172.9,69.3,3.84],[173.3,-31.9,3.54],[173.9,-63.0,3.13],
+  [176.5,47.8,3.71],[176.4,-66.7,3.64],[177.3,14.6,2.14],[177.7,1.8,3.61],[178.5,53.7,2.44],[182.1,-50.7,2.60],[182.5,-22.6,3.00],[182.9,-52.4,3.96],[183.8,-58.7,2.80],[183.9,57.0,3.31],
+  [184.0,-17.5,2.59],[185.0,-0.7,3.89],[185.3,-60.4,3.59],[186.6,-63.1,1.33],[186.7,-63.1,1.73],[187.0,-50.2,3.91],[187.5,-16.5,2.95],[187.8,-57.1,1.63],[188.1,-72.1,3.87],[188.6,-23.4,2.65],
+  [188.4,69.8,3.87],[189.3,-69.1,2.69],[189.4,-48.5,3.86],[190.4,-49.0,2.17],[190.4,-1.4,3.65],[190.4,-1.4,3.68],[191.6,-68.1,3.05],[191.9,-59.7,1.25],[193.5,56.0,1.77],[193.9,3.4,3.38],
+  [194.0,38.3,2.90],[195.6,-71.5,3.62],[195.5,11.0,2.83],[199.7,-23.2,3.00],[200.1,-36.7,2.75],[201.0,54.9,2.27],[201.0,54.9,3.95],[201.3,-11.2,0.98],[202.8,-39.4,3.88],[203.7,-0.6,3.37],
+  [205.0,-53.5,2.30],[207.4,-41.7,3.41],[206.9,49.3,1.86],[207.4,-42.5,3.04],[208.9,-47.3,2.55],[208.7,18.4,2.68],[209.6,-42.1,3.83],[209.7,-44.8,3.87],[211.0,-60.4,0.61],[211.6,-26.7,3.27],
+  [211.7,-36.4,2.06],[211.1,64.4,3.65],[213.9,19.2,-0.04],[214.9,-46.1,3.55],[218.0,30.4,3.58],[218.0,38.3,3.03],[218.9,-42.2,2.31],[219.9,-60.8,-0.01],[219.9,-60.8,1.33],[220.6,-65.0,3.19],
+  [220.5,-47.4,2.30],[222.0,-79.0,3.83],[220.8,-5.7,3.88],[221.2,27.1,2.70],[221.6,1.9,3.72],[222.7,-16.0,2.75],[222.7,74.2,2.08],[224.6,-43.1,2.68],[224.8,-42.1,3.13],[225.5,40.4,3.50],
+  [226.0,-25.3,3.29],[228.0,-48.7,3.87],[228.1,-52.1,3.41],[229.7,-68.7,2.89],[228.9,33.3,3.47],[229.3,-9.4,2.61],[230.3,-40.6,3.22],[230.5,-36.3,3.56],[230.7,-44.7,3.37],[230.2,71.8,3.05],
+  [231.2,59.0,3.29],[232.0,29.1,3.68],[233.8,-41.2,2.78],[233.9,-14.8,3.91],[233.7,10.5,3.80],[233.7,10.5,3.80],[233.7,26.7,2.23],[234.3,-28.1,3.58],[234.7,-29.8,3.66],[235.7,26.3,3.84],
+  [236.1,6.4,2.65],[236.5,15.4,3.67],[237.4,-3.4,3.53],[237.7,-33.6,3.95],[237.7,4.5,3.71],[238.8,-63.4,2.85],[239.2,-29.2,3.88],[239.1,15.7,3.85],[239.7,-26.1,2.89],[240.0,-38.4,3.41],
+  [240.1,-22.6,2.32],[239.9,25.9,2.00],[241.4,-19.8,2.62],[241.7,-20.7,3.96],[243.9,-63.7,3.85],[243.6,-3.7,2.74],[244.6,-4.7,3.24],[245.3,-25.6,2.89],[244.9,46.3,3.89],[245.5,19.2,3.75],
+  [248.4,-78.9,3.89],[246.0,61.5,2.74],[247.4,-26.4,0.96],[247.6,21.5,2.77],[247.7,2.0,3.82],[249.0,-28.2,2.82],[249.3,-10.6,2.56],[250.3,31.6,2.81],[252.2,-69.0,1.92],[250.7,38.9,3.53],
+  [252.4,-59.0,3.76],[252.5,-34.3,2.29],[253.0,-38.0,3.08],[253.1,-38.0,3.57],[253.6,-42.4,3.62],[254.7,-56.0,3.13],[254.4,9.4,3.20],[255.1,30.9,3.92],[257.6,-15.7,2.43],[258.0,-43.2,3.33],
+  [257.2,65.7,3.17],[258.7,14.4,3.48],[258.8,24.8,3.14],[258.8,36.8,3.16],[260.5,-25.0,3.27],[261.3,-55.5,2.85],[261.3,-56.4,3.34],[262.8,-60.7,3.62],[262.7,-37.3,2.69],[263.0,-49.9,2.95],
+  [263.4,-37.1,1.63],[262.6,52.3,2.79],[264.3,-43.0,1.87],[263.7,12.6,2.08],[264.4,-15.4,3.54],[265.6,-39.0,2.41],[266.4,-64.7,3.62],[264.9,46.0,3.80],[265.9,4.6,2.77],[266.9,-40.1,3.03],
+  [266.6,27.7,3.42],[267.0,2.7,3.75],[267.5,-37.0,3.21],[268.4,56.9,3.75],[269.1,37.3,3.86],[269.8,-9.8,3.34],[269.4,29.2,3.70],[269.2,51.5,2.23],[270.2,2.9,3.97],[271.7,-50.1,3.66],
+  [271.5,-30.4,2.99],[271.8,9.6,3.73],[271.9,28.8,3.83],[273.4,-21.1,3.86],[274.4,-36.8,3.11],[275.2,-29.8,2.70],[275.3,-2.9,3.26],[276.0,-34.4,1.85],[275.9,21.8,3.84],[276.7,-46.0,3.51],
+  [277.0,-25.4,2.81],[275.3,72.7,3.57],[278.8,-8.2,3.85],[279.2,38.8,0.03],[281.4,-27.0,3.17],[282.5,33.4,3.45],[283.8,-26.3,2.02],[284.4,-21.1,3.51],[284.7,32.7,3.24],[285.7,-29.9,2.60],
+  [286.2,-21.7,3.77],[286.7,-27.7,3.32],[286.4,13.9,2.99],[286.6,-4.9,3.44],[287.4,-21.0,2.89],[288.1,67.7,3.07],[289.3,53.4,3.77],[290.4,-17.8,3.93],[291.0,-40.6,3.97],[291.4,3.1,3.36],
+  [292.7,28.0,3.08],[292.4,51.7,3.79],[296.6,10.6,2.72],[296.2,45.1,2.87],[296.8,18.5,3.82],[297.7,8.9,0.77],[298.1,1.0,3.90],[297.0,70.3,3.83],[300.1,-72.9,3.96],[298.8,6.4,3.71],
+  [299.1,35.1,3.89],[299.7,19.5,3.47],[302.2,-66.2,3.56],[302.8,-0.8,3.23],[303.4,46.7,3.79],[303.9,47.7,3.98],[304.5,-12.5,3.57],[305.3,-14.8,3.08],[306.4,-56.7,1.94],[305.6,40.3,2.20],
+  [309.4,-47.3,3.11],[309.4,14.6,3.63],[309.9,15.9,3.77],[311.2,-66.2,3.42],[310.4,45.3,1.25],[311.6,34.0,2.46],[311.9,-9.5,3.77],[311.3,61.8,3.43],[313.7,-58.5,3.65],[314.3,41.2,3.94],
+  [316.2,43.9,3.72],[318.2,30.2,3.20],[318.7,38.0,3.72],[319.0,5.2,3.92],[319.6,62.6,2.44],[321.7,-22.4,3.74],[322.9,-5.6,2.91],[322.2,70.6,3.23],[325.4,-77.4,3.76],[325.0,-16.7,3.68],
+  [326.0,9.9,2.39],[326.8,-16.1,2.87],[328.5,-37.4,3.01],[331.4,-0.3,2.96],[332.1,-47.0,1.74],[331.8,25.3,3.76],[332.6,6.2,3.53],[332.7,58.2,3.35],[334.6,-60.3,2.86],[335.4,-1.4,3.84],
+  [337.3,-43.5,3.97],[337.3,58.4,3.75],[337.8,50.3,3.77],[340.4,10.8,3.40],[340.7,-46.9,2.10],[340.8,30.2,2.94],[341.6,23.6,3.95],[342.1,-51.3,3.49],[342.5,24.6,3.48],[342.4,66.2,3.52],
+  [343.2,-7.6,3.74],[343.7,-15.8,3.27],[344.4,-29.6,1.16],[345.5,42.3,3.62],[345.9,28.1,2.42],[346.2,15.2,2.49],[347.4,-21.2,3.66],[347.6,-45.2,3.90],[349.4,-58.2,3.99],[349.3,3.3,3.69],
+  [350.7,-20.1,3.97],[354.4,46.5,3.82],[354.8,77.6,3.21]
+];
+let SHOW_PLANETS = false;
+// Sternbilder als Strichfiguren (RA in Grad, Deklination, J2000)
+const CONSTELLATIONS = [
+  ["Orion", [[[88.8,7.4],[85.2,-1.9],[83.9,-1.9],[83.1,-0.3],[78.6,-8.2]], [[81.3,6.3],[83.1,-0.3]], [[88.8,7.4],[81.3,6.3]], [[85.2,-1.9],[86.3,-9.7]]]],
+  ["Gr. Wagen", [[[165.9,61.8],[165.9,56.4],[183.9,53.7],[194.0,57.0],[203.2,56.0],[206.9,54.0],[207.3,49.3]], [[194.0,57.0],[165.9,61.8]]]],
+  ["Kassiopeia", [[[34.4,59.1],[35.7,56.5],[38.2,60.7],[41.9,54.0],[43.7,47.7]]]],
+  ["Schwan", [[[310.9,45.3],[308.6,40.3],[294.3,27.9]], [[305.0,29.6],[308.6,40.3],[297.2,45.1]]]],
+  ["Löwe", [[[152.1,12.0],[151.8,16.8],[154.2,19.8],[155.6,23.8],[163.0,20.5],[168.5,14.6],[177.3,4.5],[169.5,7.0],[152.1,12.0]]]],
+  ["Stier", [[[81.6,28.6],[68.9,16.5],[84.4,21.1]]]],
+  ["Zwillinge", [[[113.6,31.9],[99.0,16.0]], [[116.3,28.0],[104.0,16.5],[99.0,16.0]], [[113.6,31.9],[116.3,28.0]]]],
+  ["Fuhrmann", [[[79.2,46.0],[89.9,45.0],[92.2,37.1],[81.6,28.6],[74.4,33.2],[79.2,46.0]]]],
+  ["Pegasus", [[[346.2,15.2],[345.9,7.6],[3.3,15.2],[2.1,29.1],[346.2,15.2]]]],
+  ["Andromeda", [[[2.1,29.1],[17.4,35.6],[30.4,42.3]]]],
+  ["Perseus", [[[51.1,49.9],[47.2,40.9],[58.5,31.9]]]],
+  ["Leier", [[[279.2,38.8],[283.6,33.4],[283.7,32.7],[281.2,37.6],[279.2,38.8]]]],
+  ["Adler", [[[293.6,10.6],[297.7,8.9],[294.9,6.4]]]],
+  ["Cepheus", [[[325.5,62.6],[326.5,70.6],[337.4,77.6],[338.6,66.2],[334.5,58.2],[325.5,62.6]]]],
+  ["Kl. Wagen", [[[37.9,89.3],[263.0,86.6],[251.5,82.0],[236.0,78.2],[244.3,75.8],[230.0,71.8],[222.5,74.2],[236.0,78.2]]]],
+  ["Großer Hund", [[[101.3,-16.7],[95.7,-17.9]], [[101.3,-16.7],[107.1,-26.4],[104.7,-29.3]], [[107.1,-26.4],[111.0,-29.3]]]],
+  ["Kleiner Hund", [[[114.7,5.2],[112.0,8.3]]]]
+];
+let SHOW_CONSTELLATIONS = true;
+let CONST_TIME = null; // null = Nachtmitte
+// ---------- Kuppel-Übersicht über der Liste: Mond + Favoriten ----------
+function abbrev(name, note){
+  const m = (note || "").match(/\bM\s?(\d+)\b/);
+  if(m) return "M" + m[1];
+  return name.slice(0, 4).replace(/[^A-Za-zÄÖÜäöü]/g, "") + ".";
+}
+// Metazeile: Segmente mit geschützten Leerzeichen, Umbruch nur an "·"-Trennern
+function metaLine(obj){
+  const nb = s => String(s).replace(/ /g, "\u00a0");
+  const segs = [nb(obj.type), "Mag\u00a0" + obj.mag, nb(obj.sx) + "\u2032\u00a0\u00d7\u00a0" + nb(obj.sy) + "\u2032"];
+  if(obj.note) segs.push(obj.note);
+  return segs.map((s, i) => i < segs.length - 1 ? s + "\u00a0· " : s).join("");
+}
+function renderDomeSVG(night){
+  if(CONST_TIME !== null && (CONST_TIME < night.start || CONST_TIME > night.end)) CONST_TIME = null;
+  const W = 420, cx = W/2, cy = W/2, R = 192;
+  const px = (alt, az) => {
+    const r = R*(1 - Math.max(0, Math.min(90, alt))/90);
+    const a = rad(az);
+    return [cx + r*Math.sin(a), cy - r*Math.cos(a)];
+  };
+  let svg = `<svg viewBox="0 0 ${W} ${W}" width="100%" style="background:var(--panel);border:1px solid var(--border);border-radius:12px">`;
+  [0, 30, 60, 90].forEach(a => {
+    svg += `<circle cx="${cx}" cy="${cy}" r="${R*(1 - a/90)}" fill="none" stroke="var(--border)"/>`;
+  });
+  [30, 60].forEach(a => {
+    svg += `<text x="${cx+3}" y="${(cy - R*(1 - a/90) + 12).toFixed(1)}" font-size="8" opacity="0.8">${a}°</text>`;
+  });
+  svg += `<text x="${cx-16}" y="${cy+3}" font-size="8" opacity="0.9">Zenit 90°</text>`;
+  svg += `<text x="${cx-38}" y="${(cy+R-6).toFixed(1)}" font-size="9" opacity="0.8">Horizont (0°)</text>`;
+  [["N",0],["O",90],["S",180],["W",270]].forEach(([n,a]) => {
+    const [x0,y0] = px(-12, a);
+    svg += `<text x="${x0-4}" y="${y0+3}" font-size="10">${n}</text>`;
+  });
+  // Labels mit Kollisionsprüfung
+  const placed = [];
+  const tryLabel = (x, y, text, fill, force, size) => {
+    const w = text.length*(size || 8)*0.62 + 4, h = (size || 8) + 3;
+    if(!force && placed.some(p => Math.abs(x - p.x) < (w + p.w)/2 && Math.abs(y - p.y) < (h + p.h)/2)) return;
+    placed.push({ x, y, w, h });
+    svg += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size || 8}" fill="${fill}">${text}</text>`;
+  };
+  // Sternbilder: Strichfiguren mit Sternen zur gewählten Uhrzeit, sehr dezent
+  const tConst = CONST_TIME === null ? (night.start + night.end)/2 : CONST_TIME;
+  // Sternenhintergrund: helle Fixsterne, Größe nach Helligkeit
+  if(SHOW_STARS){
+    BRIGHT_STARS.forEach(([raD, dec, mag]) => {
+      const p = altAz(tConst, raD/15, dec, night.lat, night.lon);
+      if(p.alt > 1){
+        const [x0,y0] = px(p.alt, p.az);
+        const r = mag < 0.3 ? 2.6 : mag < 0.9 ? 2.3 : mag < 1.5 ? 2.0 : mag < 2.2 ? 1.7 : mag < 3.0 ? 1.4 : 1.1;
+        svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${r}" fill="rgba(215,225,248,0.85)"/>`;
+      }
+    });
+  }
+  if(SHOW_CONSTELLATIONS){
+    CONSTELLATIONS.forEach(([cname, polylines]) => {
+      polylines.forEach(line => {
+        for(let k = 1; k < line.length; k++){
+          const p1 = altAz(tConst, line[k-1][0]/15, line[k-1][1], night.lat, night.lon);
+          const p2 = altAz(tConst, line[k][0]/15, line[k][1], night.lat, night.lon);
+          if(p1.alt > 2 && p2.alt > 2){
+            const [x1,y1] = px(p1.alt, p1.az), [x2,y2] = px(p2.alt, p2.az);
+            svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(130,140,170,0.35)" stroke-width="1"/>`;
+          }
+        }
+        line.forEach(([raD, dec]) => {
+          const p = altAz(tConst, raD/15, dec, night.lat, night.lon);
+          if(p.alt > 2){
+            const [x0,y0] = px(p.alt, p.az);
+            svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="1.8" fill="rgba(205,215,240,0.8)"/>`;
+          }
+        });
+      });
+    });
+  }
+  // Favoriten zuerst berechnen: ihre Labels haben Vorrang, Boxen werden reserviert
+  const favs = CATALOG.filter(o => FAVS.has(o[0]));
+  const favData = [];
+  favs.forEach(o => {
+    const obj = { name: o[0], ra: o[2], dec: o[3], note: o[7] };
+    const segs = { day: [], night: [] };
+    let peak = null, first = null, last = null, prev = null;
+    for(let t = night.start; t <= night.end + 1e-9; t += 15/1440){
+      const aa = altAz(t, obj.ra, obj.dec, night.lat, night.lon);
+      if(aa.alt > 0){
+        const [x0,y0] = px(aa.alt, aa.az);
+        const dark = isDark(t, night.lat, night.lon);
+        const arr = dark ? segs.night : segs.day;
+        arr.push(((prev && prev.above && prev.dark === dark) ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1));
+        if(!first) first = t;
+        last = t;
+        if(!peak || aa.alt > peak.alt) peak = { alt: aa.alt, az: aa.az };
+        prev = { above: true, dark };
+      } else if(prev && prev.above){ prev = { above: false }; }
+    }
+    if(!first) return;
+    const labels = [];
+    if(peak){
+      const [x0,y0] = px(peak.alt, peak.az);
+      const dx = x0 - cx, dy = y0 - cy, len = Math.hypot(dx, dy) || 1;
+      const ab = abbrev(obj.name, obj.note);
+      labels.push({ x: x0 + dx/len*10 - ab.length*2.6, y: y0 + dy/len*10 + 3, text: ab, fill: "var(--accent)", size: 10, bold: true });
+    }
+    const mid = first + (last - first)/2;
+    [[first, "↑"], [mid, ""], [last, "↓"]].forEach(([tt, mark]) => {
+      const aa = altAz(tt, obj.ra, obj.dec, night.lat, night.lon);
+      const [x0,y0] = px(aa.alt, aa.az);
+      const dx = x0 - cx, dy = y0 - cy, len = Math.hypot(dx, dy) || 1;
+      labels.push({ x: x0 + dx/len*8 - (mark + fmt(tt).slice(0,2) + "h").length*2.3, y: y0 + dy/len*8 + 7, text: mark + fmt(tt).slice(0,2) + "h", fill: "var(--muted)", size: 8 });
+    });
+    labels.forEach(l => placed.push({ x: l.x, y: l.y, w: l.text.length*(l.size)*0.62 + 4, h: l.size + 3 }));
+    favData.push({ o, segs, peak, labels });
+  });
+  // Favoriten-Pfade zeichnen
+  favData.forEach(fd => {
+    const dayP = fd.segs.day.join(" "), nightP = fd.segs.night.join(" ");
+    if(dayP) svg += `<path d="${dayP}" fill="none" stroke="#565d66" stroke-width="2" opacity="0.8"/>`;
+    if(nightP) svg += `<path d="${nightP}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.7"/>`;
+  });
+  // Mondpfad mit Uhrzeiten (weiß, abschaltbar)
+  const moonStroke = "#f0f3fa";
+  if(SHOW_MOON){
+    let mpath = "";
+    const mpts = [];
+    for(let t = night.start; t <= night.end + 1e-9; t += 15/1440){
+      const mm = altAz(t, night.moon.ra, night.moon.dec, night.lat, night.lon);
+      if(mm.alt > 0){ mpts.push([t, mm.alt, mm.az]); mpath += (mpath ? "L" : "M") + px(mm.alt, mm.az).map(v => v.toFixed(1)).join(" "); }
+    }
+    if(mpath) svg += `<path d="${mpath}" fill="none" stroke="${moonStroke}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    // Mond Auf-/Untergang mit Pfeil (nur wenn innerhalb des Nachtfensters)
+    if(mpts.length){
+      const f = mpts[0], l = mpts[mpts.length-1];
+      if(f[0] > night.start + 20/1440){
+        const [x0,y0] = px(f[1], f[2]);
+        tryLabel(x0-14, y0+4, "↑" + fmt(f[0]).slice(0,2) + "h", moonStroke, false, 8);
+      }
+      if(l[0] < night.end - 20/1440){
+        const [x0,y0] = px(l[1], l[2]);
+        tryLabel(x0-14, y0+4, "↓" + fmt(l[0]).slice(0,2) + "h", moonStroke, false, 8);
+      }
+    }
+    for(let t = Math.ceil(night.start*12)/12; t <= night.end; t += 1/12){
+      const p = mpts.reduce((a,b) => Math.abs(b[0]-t) < Math.abs(a[0]-t) ? b : a, mpts[0]);
+      if(p && p[1] > 5){
+        const [x0,y0] = px(p[1], p[2]);
+        svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="2" fill="${moonStroke}"/>`;
+        tryLabel(x0-8, y0-4, "☽" + fmt(t).slice(0,2), moonStroke, false, 8);
+      }
+    }
+  }
+  // Planetenbahnen (nur wenn eingeschaltet)
+  if(SHOW_PLANETS){
+    PLANETS.forEach(([pname, col, ab]) => {
+      let ppath = "", peak = null, first = null, last = null;
+      for(let t = night.start; t <= night.end + 1e-9; t += 20/1440){
+        const p = planetRaDec(pname, t);
+        const aa = altAz(t, p.ra, p.dec, night.lat, night.lon);
+        if(aa.alt > 0){
+          const [x0,y0] = px(aa.alt, aa.az);
+          ppath += (ppath ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1);
+          if(!first) first = t;
+          last = t;
+          if(!peak || aa.alt > peak.alt) peak = { alt: aa.alt, az: aa.az };
+        }
+      }
+      if(!ppath) return;
+      svg += `<path d="${ppath}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0.8"/>`;
+      if(peak){
+        const [x0,y0] = px(peak.alt, peak.az);
+        svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="2.5" fill="${col}"/>`;
+        const dx = x0 - cx, dy = y0 - cy, len = Math.hypot(dx, dy) || 1;
+        svg += `<text x="${(x0 + dx/len*8 - 6).toFixed(1)}" y="${(y0 + dy/len*8 + 3).toFixed(1)}" font-size="8" font-weight="700" fill="${col}">${ab}</text>`;
+      }
+      // Erste/letzte Sichtbarkeit mit Uhrzeit
+      if(first > night.start + 20/1440){
+        const p = planetRaDec(pname, first);
+        const aa = altAz(first, p.ra, p.dec, night.lat, night.lon);
+        const [x0,y0] = px(aa.alt, aa.az);
+        tryLabel(x0-14, y0+4, "↑" + fmt(first).slice(0,2) + "h", col, false, 8);
+      }
+      if(last < night.end - 20/1440){
+        const p = planetRaDec(pname, last);
+        const aa = altAz(last, p.ra, p.dec, night.lat, night.lon);
+        const [x0,y0] = px(aa.alt, aa.az);
+        tryLabel(x0-14, y0+4, "↓" + fmt(last).slice(0,2) + "h", col, false, 8);
+      }
+    });
+  }
+  // Favoriten-Labels und Punkte jetzt zeichnen (Boxen sind schon reserviert)
+  favData.forEach(fd => {
+    if(fd.peak){
+      const [x0,y0] = px(fd.peak.alt, fd.peak.az);
+      svg += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3" fill="var(--accent)"/>`;
+    }
+    fd.labels.forEach(l => {
+      svg += `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${l.size}" ${l.bold ? 'font-weight="700"' : ""} fill="${l.fill}">${l.text}</text>`;
+    });
+  });
+  svg += `<text x="8" y="${W-6}" font-size="6" opacity="0.7">Rand = Horizont · Mitte = Zenit · ☽ Mond (gestrichelt) · ★ Favoriten orange = dunkel, grau = Dämmerung/Tag · ↑/↓ = Auf-/Untergang</text></svg>`;
+  return svg;
+}
+function renderSkyOverview(night){
+  const svg = renderDomeSVG(night);
+  const favs = CATALOG.filter(o => FAVS.has(o[0]));
+  const tConst = CONST_TIME === null ? (night.start + night.end)/2 : CONST_TIME;
+  const btnStyle = (on) => `padding:5px 12px;background:var(--panel);border:1px solid ${on ? "var(--accent)" : "var(--border)"};border-radius:8px;color:var(--text);font-size:.85rem;cursor:pointer;margin-right:6px`;
+  const toggle = `<div style="margin-bottom:8px">
+    <button id="starBgBtn" style="${btnStyle(SHOW_STARS)}">${SHOW_STARS ? "🌌 Sternenhintergrund ausblenden" : "🌌 Sternenhintergrund einblenden"}</button>
+    <button id="constBtn" style="${btnStyle(SHOW_CONSTELLATIONS)}">${SHOW_CONSTELLATIONS ? "✨ Sternbilder ausblenden" : "✨ Sternbilder einblenden"}</button>
+    <button id="moonBtn" style="${btnStyle(SHOW_MOON)}">${SHOW_MOON ? "☽ Mond ausblenden" : "☽ Mond einblenden"}</button>
+    <button id="planetBtn" style="${btnStyle(SHOW_PLANETS)}">${SHOW_PLANETS ? "🪐 Planeten ausblenden" : "🪐 Planeten einblenden"}</button>
+  </div>` +
+  ((SHOW_CONSTELLATIONS || SHOW_STARS) ? `<div style="margin-bottom:10px;display:flex;align-items:center;gap:10px">
+    <span style="font-size:.8rem;color:var(--muted);white-space:nowrap">✨ Uhrzeit</span>
+    <input type="range" id="constTime" min="${night.start}" max="${night.end}" step="${5/1440}" value="${tConst}" style="flex:1;accent-color:var(--accent)">
+    <b id="constTimeLabel" style="font-size:.85rem;white-space:nowrap">${fmt(tConst)} Uhr</b>
+  </div>` : "");
+  const constLegend = SHOW_CONSTELLATIONS
+    ? `<div class="wiki-caption" style="margin-top:6px">✨ Sternbilder mit Sternen als Momentaufnahme zur gewählten Uhrzeit (Schieberegler), nur über dem Horizont sichtbare Teile</div>`
+    : "";
+  const planetLegend = SHOW_PLANETS
+    ? `<div class="wiki-caption" style="margin-top:6px">🪐 Planeten (Lila): <span style="color:#a08fc9;font-weight:700">Me Merkur</span> · <span style="color:#c9a0e8;font-weight:700">Ve Venus</span> · <span style="color:#8f6fd4;font-weight:700">Ma Mars</span> · <span style="color:#b78fe8;font-weight:700">Ju Jupiter</span> · <span style="color:#7d5fb8;font-weight:700">Sa Saturn</span> – Abkürzung am Kulminationspunkt, ↑/↓ = Auf-/Untergangszeit</div>`
+    : "";
+  const starLegend = SHOW_STARS
+    ? `<div class="wiki-caption" style="margin-top:6px">🌌 Sternenhintergrund: ${BRIGHT_STARS.length} helle Sterne, Punktgröße nach Helligkeit, Momentaufnahme zur Regler-Uhrzeit</div>`
+    : "";
+  const moonLegend = SHOW_MOON
+    ? `<div class="wiki-caption" style="margin-top:6px">☽ Mond: weiße gestrichelte Bahn mit ☽-Uhrzeitmarken alle 2 h, ↑/↓ = Auf-/Untergang</div>`
+    : "";
+  const cap = starLegend + constLegend + moonLegend + planetLegend + (favs.length
+    ? ""
+    : `<div class="wiki-caption" style="margin-top:4px">Markiere Objekte mit ☆ in der Liste, dann erscheinen sie hier auf der Kuppel.</div>`);
+  $("skyOverview").innerHTML = toggle + `<div id="domeSvgWrap">` + svg + `</div>` + cap;
+  const pb = $("planetBtn");
+  if(pb) pb.addEventListener("click", () => { SHOW_PLANETS = !SHOW_PLANETS; renderSkyOverview(night); });
+  const cb = $("constBtn");
+  if(cb) cb.addEventListener("click", () => { SHOW_CONSTELLATIONS = !SHOW_CONSTELLATIONS; renderSkyOverview(night); });
+  const ct = $("constTime");
+  if(ct) ct.addEventListener("input", () => {
+    CONST_TIME = parseFloat(ct.value);
+    const lbl = $("constTimeLabel");
+    if(lbl) lbl.textContent = fmt(CONST_TIME) + " Uhr";
+    $("domeSvgWrap").innerHTML = renderDomeSVG(night);
+  });
+  const mb = $("moonBtn");
+  if(mb) mb.addEventListener("click", () => { SHOW_MOON = !SHOW_MOON; renderSkyOverview(night); });
+  const sb = $("starBgBtn");
+  if(sb) sb.addEventListener("click", () => { SHOW_STARS = !SHOW_STARS; renderSkyOverview(night); });
 }
 
 let STATE = { cloud: null };
@@ -712,6 +1205,7 @@ async function recalc(){
     `${fmtDate(dateStr)} · Standort ${lat.toFixed(2)}°, ${lon.toFixed(2)}° · ` +
     `Mond ${Math.round(night.moon.illum*100)}% erleuchtet · ` +
     `Wolken im Schnitt ${cloud.avg}% (${cloud.source}) · Ausrüstung: ${gear.label}, Bortle ${bortle}`;
+  renderSkyOverview(night);
 
   const results = CATALOG.filter(o => o[1] !== "Skip").map(o => {
     const obj = { name: o[0], type: o[1], ra: o[2], dec: o[3], mag: o[4], sx: o[5], sy: o[6], note: o[7], wiki: o[8] };
@@ -736,13 +1230,14 @@ async function recalc(){
                  (obj.sx < gear.fov[0]*0.2 && obj.sy < gear.fov[1]*0.2 ? "klein im Frame, viel Platz drumherum" : "passt gut ins Sichtfeld");
     card.innerHTML = `
       <div class="row1">
-        <div style="display:flex;gap:10px;align-items:center;min-width:0">
+        <div style="display:flex;gap:10px;align-items:center;min-width:0;flex-wrap:wrap">
           <div class="wikiimg" data-wiki="${obj.wiki}" title="Bild: Wikipedia, Credit & Lizenz dort">
             <div class="wiki-placeholder">🖼️<br />online</div>
           </div>
-          <div>
+          ${framingSVG(obj, gear, 92)}
+          <div style="flex:1 1 150px;min-width:0">
             <div class="name">${obj.name}</div>
-            <div class="meta">${obj.type} · Mag ${obj.mag} · ${obj.sx}′ × ${obj.sy}′ ${obj.note ? "· " + obj.note : ""}</div>
+            <div class="meta">${metaLine(obj)}</div>
           </div>
         </div>
         <div style="display:flex;gap:4px;align-items:center">
@@ -750,30 +1245,27 @@ async function recalc(){
           <div class="score ${scoreClass(s.total)}">${s.total}<span style="color:var(--muted);font-weight:400">/100</span></div>
         </div>
       </div>
-      <div class="bar"><div style="width:${s.total}%;background:${scoreColor(s.total)}"></div></div>
       <div class="detail">
-        <h4>Höhenbahn mit Himmelsrichtung (17–06 Uhr)</h4>
-        ${chartSVG(obj, night, cloud)}
-        <div class="wiki-caption" style="margin-top:4px">Gestrichelte Linie: Mondhöhe (rot, wenn er dem Objekt nahe kommt). Dunkle Balken: Bewölkung. Graue Punkte mit Kompassangabe: Himmelsrichtung. ↑↓ Auf-/Untergang.</div>
-        <h4>Warum dieser Score</h4>
+        <h4>Himmelskuppel</h4>
+        ${skyPlot(obj, night)}
+        <div class="wiki-caption" style="margin-top:4px;font-size:.66rem;opacity:.65">Objekt orange (grau = Dämmerung/Tag) · Mond gestrichelt (rot bei Nähe) · dicke Segmente = Bestfenster (über 30° in Finsternis) · Uhrzeitmarken alle 2 h</div>
+        <h4>Aufnahme-Empfehlung (Dwarf 3)</h4>
         <div class="factors">
-          <div class="factor"><b>Höhe</b> ${tag(classify(s.pts.Altitude), `Maximum ${Math.round(s.maxAlt)}° um ${fmt(s.bestT)} im ${azName(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)} (Az ${Math.round(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)}°)`)}</div>
+          <div class="factor" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Subs & Belichtung</b> ${rec.subs}</div><div class="recval">${rec.subsBig}</div></div>
+          <div class="factor" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Gain</b> ${rec.gain}</div><div class="recval">${rec.gainBig}</div></div>
+          <div class="factor" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Filter</b> ${rec.filter}</div><div class="recval">${rec.filterBig}</div></div>
+        </div>
+        <h4>Warum dieser Score</h4>
+        <div class="factors cols2">
+          <div class="factor"><b>Höhe</b> ${tag(classify(s.pts.Altitude), `Max ${Math.round(s.maxAlt)}° um ${fmt(s.bestT)} im ${azName(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)}`)}</div>
           <div class="factor"><b>Zeitfenster</b> ${tag(classify(s.pts.Zeit), `${Math.round(s.goodTime)} min über 30°`)}</div>
           <div class="factor"><b>Sichtbarkeit</b> ${tag(classify(s.pts.Sichtbarkeit), `Mag ${obj.mag} vs. Grenzgröße ~${gear.limitMag.toFixed(1)} (Bortle ${bortle})`)}</div>
           <div class="factor"><b>Mond</b> ${tag(classify(s.pts.Mond), `${Math.round(night.moon.illum*100)}% erleuchtet${night.moon.illum > 0.5 ? ", stört deutlich" : night.moon.illum > 0.2 ? ", stört etwas" : ", kaum störend"}`)}</div>
           <div class="factor"><b>Wolken</b> ${tag(classify(s.pts.Wolken), `${cloud.avg}% Bewölkung (${cloud.source})`)}</div>
-          <div class="factor"><b>Framing</b> ${tag(classify(s.pts.Framing), s.overflows ? `größer als das Sichtfeld (${obj.sx}′ × ${obj.sy}′) – Mosaik oder Teilframe möglich` : `füllt ${Math.round(s.frac*100)}% des Dwarf-3-Sichtfelds`)}</div>
+          <div class="factor"><b>Framing</b> ${tag(classify(s.pts.Framing), s.overflows ? `größer als das Sichtfeld (${obj.sx}′ × ${obj.sy}′) – Mosaik möglich` : `füllt ${Math.round(s.frac*100)}% des Sichtfelds`)}</div>
           <div class="factor"><b>Jahreszeit</b> ${seasonHint(obj, lat)}</div>
-          <div class="factor"><b>Dunkelheit</b> ${tag(night.dark ? "good" : "mid", night.dark ? "astronomische Dunkelheit gegeben" : "astronomische Dämmerung reicht knapp")}</div>
+          <div class="factor"><b>Dunkelheit</b> ${tag(night.dark ? "good" : "mid", night.dark ? "astronomische Dunkelheit" : "Dämmerung reicht knapp")}</div>
         </div>
-        <h4>Aufnahme-Empfehlung (Dwarf 3)</h4>
-        <div class="factors">
-          <div class="factor"><b>Subs & Belichtung</b> ${rec.subs}</div>
-          <div class="factor"><b>Gain</b> ${rec.gain}</div>
-          <div class="factor"><b>Filter</b> ${rec.filter}</div>
-        </div>
-        <h4>Framing mit deinem Dwarf 3</h4>
-        ${framingSVG(obj, gear)}
         <h4>Passung zur Ausrüstung (${gear.label})</h4>
         <div class="factor">Sichtfeld ${gear.fov[0]}° × ${gear.fov[1]}° vs. Objektgröße ${obj.sx}′ × ${obj.sy}′ – ${fits}.</div>
       </div>`;
@@ -840,10 +1332,23 @@ $("search").addEventListener("input", recalc);
 $("weekBtn").addEventListener("click", e => {
   WEEK = !WEEK;
   e.target.classList.toggle("active", WEEK);
-  if(WEEK) renderWeek(); else recalc();
+  if(WEEK){
+    renderWeek().catch(err => {
+      console.error(err);
+      toast("Wochenansicht fehlerhaft: " + err.message);
+      WEEK = false;
+      e.target.classList.remove("active");
+    });
+  } else recalc();
+});
+$("domeBtn").addEventListener("click", () => {
+  const ov = $("skyOverview");
+  const open = ov.style.display === "none";
+  ov.style.display = open ? "block" : "none";
+  $("domeState").textContent = open ? "ausblenden ▾" : "einblenden ▸";
 });
 const _recalc = recalc;
-recalc = function(){ if(WEEK) renderWeek(); else _recalc(); };
+recalc = function(){ if(WEEK) renderWeek().catch(err => { toast("Wochenansicht fehlerhaft: " + err.message); WEEK = false; }); else _recalc(); };
 $("date").value = new Date().toISOString().slice(0,10);
 $("lat").value = "52.52"; $("lon").value = "13.40";
 recalc();
