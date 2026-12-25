@@ -53,7 +53,8 @@
   header h1 { font-size: 1.3rem; margin: 0; letter-spacing: .6px; font-weight: 700; }
   header h1 span { color: var(--accent); }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .fav-btn { background: none; border: none; font-size: 1.05rem; cursor: pointer; padding: 2px 4px; color: var(--muted); }
+  .fav-btn { background: none; border: none; font-size: 1.9rem; line-height: 1; cursor: pointer; padding: 4px 8px; color: var(--muted); transition: transform .1s; }
+  .fav-btn:hover { transform: scale(1.15); }
   .fav-btn.on { color: var(--accent); }
   select, input, button {
     background: var(--panel2);
@@ -136,7 +137,7 @@
 <body>
 <header>
   <h1>Astro<span>Pilot</span> 🚀</h1>
-  <div style="font-size:.72rem;color:var(--muted);margin:0 0 4px 0;letter-spacing:.4px">Version 2.0 – 25.12.2026</div>
+  <div style="font-size:.72rem;color:var(--muted);margin:0 0 4px 0;letter-spacing:.4px">Version 2.1 – 26.12.2026</div>
   <div class="controls">
     <input id="search" placeholder="🔍 Objekt suchen" style="flex:1;min-width:130px" />
     <input id="lat" type="number" step="0.01" placeholder="Breite" style="width:90px" />
@@ -163,7 +164,7 @@
   <button id="domeBtn" style="width:100%;text-align:left;padding:14px 18px;background:var(--panel);border:1px solid var(--accent);border-radius:10px;color:var(--text);font-size:1.25rem;letter-spacing:.5px;cursor:pointer;font-weight:300"><span id="domeThumb" style="display:inline-block;vertical-align:middle;margin:0 12px 0 0"></span><b style="font-weight:800">HIMMELSKUPPEL</b> <span id="domeState" style="color:var(--accent);float:right;font-weight:700;font-size:1rem">ausblenden ▾</span></button>
 </div>
 <div id="skyOverview" style="display:block;padding:10px 18px 0;max-width:900px;margin:0 auto"></div>
-<div id="dskyHead" style="max-width:900px;margin:20px auto 4px;padding:0 18px"><h2 style="font-size:1.15rem;font-weight:700;margin:0;letter-spacing:.3px">Die aktuell besten Deep-Sky-Objekte</h2><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Momentaufnahme für das gewählte Datum, den Standort und das Wetter – beste Nächte und Aufnahme-Empfehlungen pro Objekt. Der Score (0–100) bewertet jedes Objekt nach Höhe über dem Horizont, Zeit im Dunkeln, Bewölkung und Regenrisiko, Mondlicht-Störung, Himmelshelligkeit (Bortle) und wie gut es ins Dwarf-3-Sichtfeld passt.</div></div>
+<div id="dskyHead" style="max-width:900px;margin:20px auto 4px;padding:0 18px"><h2 style="font-size:1.15rem;font-weight:700;margin:0;letter-spacing:.3px">Die aktuell besten Deep-Sky-Objekte</h2><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Momentaufnahme für das gewählte Datum, den Standort und das Wetter – beste Nächte und Aufnahme-Empfehlungen pro Objekt. Der Score (0–100) bewertet jedes Objekt nach Höhe über dem Horizont, Zeit im Dunkeln, Bewölkung und Regenrisiko, Mondlicht-Störung, Himmelshelligkeit (Bortle) und wie gut es ins Dwarf-3-Sichtfeld passt.</div><button id="balconyScoreBtn" title="Score berücksichtigt die Balkon-Sichtbarkeit: Höhe und Sichtzeit zählen nur, wo der Balkon freie Sicht hat (aktives Balkon-Profil: Adrian oder individuell)" style="margin-top:8px;padding:5px 12px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.8rem;cursor:pointer">🏠 Balkon-View beim Scoring berücksichtigen: aus</button></div>
 <main id="list"></main>
 <div class="footer-note">
   Berechnungen laufen lokal im Browser: Sonnen- und Mondstand (niedriggenaue Reihen, ±1–2 min), Objektkoordinaten aus dem eingebetteten Katalog.
@@ -361,16 +362,26 @@ function classify(v){ return v >= 75 ? "good" : v >= 45 ? "mid" : "bad"; }
 
 function scoreObject(obj, night, cloud, gear, bortle){
   const pts = {};
-  // Höhenkurve über die Nacht (17:00 bis 06:00 in 15-min-Schritten)
+  // Höhenkurve über die Nacht (17:00 bis 06:00 in 15-min-Schritten); zusätzlich Balkon-Sichtbarkeit zählen
   let maxAlt = -90, bestT = null, goodTime = 0, above20 = 0;
+  let maxAltB = -90, bestTB = null, goodTimeB = 0, above20B = 0;
   for(let t = night.start; t <= night.end; t += 15/1440){
-    const a = altAz(t, obj.ra, obj.dec, night.lat, night.lon).alt;
+    const aa = altAz(t, obj.ra, obj.dec, night.lat, night.lon);
+    const a = aa.alt;
     if(a > maxAlt){ maxAlt = a; bestT = t; }
     if(a > 30) goodTime += 15;
     if(a > 20) above20 += 15;
+    if(a >= balkonMinAlt(aa.az)){ // vom Balkon aus sichtbar
+      if(a > maxAltB){ maxAltB = a; bestTB = t; }
+      if(a > 30) goodTimeB += 15;
+      if(a > 20) above20B += 15;
+    }
   }
-  pts.Altitude = Math.max(0, Math.min(100, maxAlt/70*100));
-  pts.Zeit = Math.min(100, above20/240*100);
+  const useB = BALCONY_SCORE; // effektive Werte: mit oder ohne Balkon-Einschränkung
+  const effMaxAlt = useB ? maxAltB : maxAlt, effBestT = useB ? bestTB : bestT;
+  const effGood = useB ? goodTimeB : goodTime, effAbove = useB ? above20B : above20;
+  pts.Altitude = Math.max(0, Math.min(100, Math.max(0, effMaxAlt)/70*100));
+  pts.Zeit = Math.min(100, effAbove/240*100);
   // Sichtbarkeit: Grenzgröße vs. Mag + Bortle
   const visLimit = gear.limitMag - (bortle-3)*0.5;
   pts.Sichtbarkeit = Math.max(0, Math.min(100, (visLimit - obj.mag + 3)/4*100));
@@ -400,7 +411,7 @@ function scoreObject(obj, night, cloud, gear, bortle){
     0.20*pts.Altitude + 0.13*pts.Zeit + 0.18*pts.Sichtbarkeit +
     0.15*pts.Mond + 0.16*pts.Wolken + 0.08*pts.Dunkelheit + 0.10*pts.Framing
   );
-  return { total, maxAlt, bestT, goodTime, pts, frac, overflows };
+  return { total, maxAlt: effMaxAlt, bestT: effBestT, goodTime: effGood, balcGood: goodTimeB, bestTOverall: bestT, maxAltOverall: maxAlt, pts, frac, overflows };
 }
 
 // ---------- Nacht-Fenster ----------
@@ -811,6 +822,32 @@ const PLANETS = [
 const PLANET_ON = { "Merkur": true, "Venus": true, "Mars": true, "Jupiter": true, "Saturn": true };
 let SHOW_MOON = true;
 let SHOW_MOONZONE = true; // roter Schutzkreis um den Mond (Schutzzone), separat schaltbar
+// Balkon-View: Sichtverhältnisse von Adrians Balkon – versperrte Bereiche je Himmelsrichtung
+// Teleskop steht ca. 1-1,5 m von der Hauswand → Blockadewinkel = atan(Wandhöhe/Abstand):
+// Norden 2 m Wand → ~58°, Nordost-Ost Wand 5-10 m → ~78°, Süd/Südost 5 m → ~76°.
+// Frei: Südwest über West bis Nordwest (Azimut ca. 210°-337,5°).
+let SHOW_BALCONY = false;
+let BALCONY_CUSTOM = false; // individueller Balkon-View: eigene Himmelsrichtungen in Achteln ausschließen
+const BALCONY_ANCHORS = [[0,58],[30,58],[60,78],[95,78],[125,76],[150,0],[337.5,0],[342,58],[360,58]]; // [Azimut, Mindesthöhe in Grad]
+// Achtel-Sektoren des Horizonts (45° je Sektor, Mitte bei i*45°): N, NO, O, SO, S, SW, W, NW
+const OCT_DIRS = ["N","NO","O","SO","S","SW","W","NW"];
+const octantOf = az => Math.floor(((az + 22.5) % 360) / 45);
+let BalcustSet = loadBalcust();
+function saveBalcust(){ try { localStorage.setItem("skyshot_balcust", JSON.stringify([...BalcustSet])); } catch(e){} }
+function loadBalcust(){ try { return new Set(JSON.parse(localStorage.getItem("skyshot_balcust")) || []); } catch(e){ return new Set(); } }
+// Balkon-View in den Score einbeziehen: Höhe und Sichtzeit zählen nur, wo der Balkon freie Sicht hat
+let BALCONY_SCORE = false;
+try { BALCONY_SCORE = (localStorage.getItem("skyshot_balcscore") === "1"); } catch(e){} // localStorage kann in Sandbox-Umgebungen werfen
+function saveBalconyScore(){ try { localStorage.setItem("skyshot_balcscore", BALCONY_SCORE ? "1" : "0"); } catch(e){} }
+function balkonMinAlt(az){
+  az = norm360(az);
+  if(BALCONY_CUSTOM) return BalcustSet.has(octantOf(az)) ? 90 : 0; // ausgeschlossene Achtel: komplett bis Zenit versperrt
+  for(let i = 1; i < BALCONY_ANCHORS.length; i++){
+    const [a0, h0] = BALCONY_ANCHORS[i-1], [a1, h1] = BALCONY_ANCHORS[i];
+    if(az <= a1){ const t = a1 === a0 ? 0 : (az - a0)/(a1 - a0); return h0 + (h1 - h0)*t; }
+  }
+  return 0;
+}
 let SHOW_STARS = true;
 // Helle Sterne (RA in Grad, Dekl, Scheinbare Helligkeit)
 const BRIGHT_STARS = [
@@ -958,6 +995,33 @@ function renderDomeSVG(night){
     const [x0,y0] = px(-12, a);
     svg += `<text x="${(x0-4).toFixed(1)}" y="${(y0+3).toFixed(1)}" font-size="12" font-weight="700" fill="#e8eef5" paint-order="stroke" stroke="#03181c" stroke-width="3">${n}</text>`;
   });
+  // Balkon-View: versperrte Bereiche als dunkles Band zwischen Horizont und Mindesthöhe je Richtung
+  // Nur Sektoren mit Mindesthöhe > 0 zeichnen (Start bei Süd, damit der Wrap-around über Nord eine zusammenhängende Schleife ergibt)
+  if(SHOW_BALCONY){
+    const step = 2;
+    let d = "", run = null;
+    const closeRun = () => { if(run){ d += run.up + run.down + "Z "; run = null; } };
+    for(let i = 0; i <= 360/step; i++){
+      const az = (180 + i*step) % 360;
+      const m = balkonMinAlt(az);
+      const blocked = m > 0.5;
+      if(blocked && !run) run = { up: "", down: "" };
+      if(blocked){
+        const [ux,uy] = px(m, az), [dx0,dy0] = px(0, az);
+        run.up += (run.up ? "L" : "M") + ux.toFixed(1) + " " + uy.toFixed(1);
+        run.down = "L" + dx0.toFixed(1) + " " + dy0.toFixed(1) + run.down;
+      } else closeRun();
+      if(i === 360/step) closeRun();
+    }
+    if(d) svg += `<g data-tip="${BALCONY_CUSTOM ? "Balkon-View individuell: versperrte Achtel\nEigene Himmelsrichtungen ausgeschlossen (45°-Sektoren: N, NO, O, SO, S, SW, W, NW).\nKlick auf die Kuppel schaltet das angeklickte Achtel frei/versperrt.\nObjekte im Schatten sind nicht sichtbar." : "Balkon-View: versperrter Bereich\nSicht frei nach Süd, Südwest, West und Nordwest.\nTeleskop steht ca. 1-1,5 m von der Hauswand:\nNorden 2 m Wand → erst ab ca. 58° Höhe frei, Nordost-Ost Wand 5-10 m → ca. 78°, Südost → ca. 76° (bis Az 150°).\nObjekte im Schatten sind vom Balkon aus nicht sichtbar."}"><path d="${d}" fill="rgba(2,8,12,0.62)" stroke="rgba(255,120,80,0.55)" stroke-width="1" fill-rule="evenodd"/></g>`;
+    // Individueller Modus: Richtungskürzel in den ausgeschlossenen Achteln anzeigen
+    if(BALCONY_CUSTOM) OCT_DIRS.forEach((dir, i) => {
+      if(BalcustSet.has(i)){
+        const [lx, ly] = px(45, i*45);
+        svg += `<text x="${(lx-9).toFixed(1)}" y="${(ly+3).toFixed(1)}" font-size="9" font-weight="700" fill="rgba(255,140,100,0.85)" paint-order="stroke" stroke="#03181c" stroke-width="3">${dir} ✕</text>`;
+      }
+    });
+  }
   // Labels mit Kollisionsprüfung
   const placed = [];
   const tryLabel = (x, y, text, fill, force, size) => {
@@ -1009,19 +1073,21 @@ function renderDomeSVG(night){
   const favData = [];
   favs.forEach(o => {
     const obj = { name: o[0], ra: o[2], dec: o[3], note: o[7] };
-    const segs = { day: [], night: [] };
+    const segs = { day: [], night: [], dayBlocked: [], nightBlocked: [], pts: [] };
     let peak = null, first = null, last = null, prev = null;
     for(let t = night.start; t <= night.end + 1e-9; t += 15/1440){
       const aa = altAz(t, obj.ra, obj.dec, night.lat, night.lon);
       if(aa.alt > 0){
         const [x0,y0] = px(aa.alt, aa.az);
         const dark = isDark(t, night.lat, night.lon);
-        const arr = dark ? segs.night : segs.day;
-        arr.push(((prev && prev.above && prev.dark === dark) ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1));
+        const blocked = SHOW_BALCONY && aa.alt < balkonMinAlt(aa.az);
+        const arr = dark ? (blocked ? segs.nightBlocked : segs.night) : (blocked ? segs.dayBlocked : segs.day);
+        arr.push(((prev && prev.above && prev.dark === dark && prev.blocked === blocked) ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1));
+        segs.pts.push([t, x0, y0, aa.alt, dark, blocked]);
         if(!first) first = t;
         last = t;
         if(!peak || aa.alt > peak.alt) peak = { alt: aa.alt, az: aa.az, t };
-        prev = { above: true, dark };
+        prev = { above: true, dark, blocked };
       } else if(prev && prev.above){ prev = { above: false }; }
     }
     if(!first) return;
@@ -1037,10 +1103,29 @@ function renderDomeSVG(night){
     favData.push({ o, segs, peak, first, last, labels });
   });
   // Favoriten-Pfade zeichnen + Zeitmarken alle 2 h
+  const dwF = darkWindow(night, night.lat, night.lon);
+  const bestPath = (pts, col) => { // fette Segmente: Höhe über 30° UND echte Finsternis (wie in der Detailansicht); bei Balkon-View nur im Sichtbaren
+    let best = "", inBest = false;
+    for(let i = 1; i < pts.length; i++){
+      const p = pts[i], q = pts[i-1];
+      const gap = p[0] - q[0] > 20/1440; // Objekt war unterhalb des Horizonts
+      const isB = p[3] > 30 && p[4] && !p[5] && (!dwF || (p[0] >= dwF.start && p[0] <= dwF.end));
+      if(isB && !gap){
+        best += (inBest ? "" : "M" + q[1].toFixed(1) + " " + q[2].toFixed(1));
+        best += "L" + p[1].toFixed(1) + " " + p[2].toFixed(1);
+        inBest = true;
+      } else inBest = false;
+    }
+    if(best) svg += `<path d="${best}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
+  };
   favData.forEach(fd => {
     const dayP = fd.segs.day.join(" "), nightP = fd.segs.night.join(" ");
+    const dayB = fd.segs.dayBlocked.join(" "), nightB = fd.segs.nightBlocked.join(" ");
     if(dayP) svg += `<path d="${dayP}" fill="none" stroke="#565d66" stroke-width="2" opacity="0.8"/>`;
+    if(dayB) svg += `<path d="${dayB}" fill="none" stroke="#565d66" stroke-width="2" opacity="0.8" stroke-dasharray="2 3"/>`;
     if(nightP) svg += `<path d="${nightP}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.7"/>`;
+    if(nightB) svg += `<path d="${nightB}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.55" stroke-dasharray="2 3"/>`;
+    bestPath(fd.segs.pts, "var(--accent)");
     for(let t = Math.ceil(night.start*12)/12; t <= night.end; t += 1/12){
       const aa = altAz(t, fd.o[2], fd.o[3], night.lat, night.lon);
       if(aa.alt > 3){
@@ -1085,12 +1170,14 @@ function renderDomeSVG(night){
   if(SHOW_PLANETS){
     PLANETS.filter(([pn]) => PLANET_ON[pn]).forEach(([pname, col, ab, lcol]) => {
       let ppath = "", peak = null, first = null, last = null;
+      const ppts = [];
       for(let t = night.start; t <= night.end + 1e-9; t += 20/1440){
         const p = planetRaDec(pname, t);
         const aa = altAz(t, p.ra, p.dec, night.lat, night.lon);
         if(aa.alt > 0){
           const [x0,y0] = px(aa.alt, aa.az);
           ppath += (ppath ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1);
+          ppts.push([t, x0, y0, aa.alt, isDark(t, night.lat, night.lon), SHOW_BALCONY && aa.alt < balkonMinAlt(aa.az)]);
           if(!first) first = t;
           last = t;
           if(!peak || aa.alt > peak.alt) peak = { alt: aa.alt, az: aa.az, t };
@@ -1098,6 +1185,7 @@ function renderDomeSVG(night){
       }
       if(!ppath) return;
       svg += `<path d="${ppath}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0.8"/>`;
+      bestPath(ppts, col);
       // Zeitmarken alle 2 h auf der Planetenbahn
       for(let t = Math.ceil(night.start*12)/12; t <= night.end; t += 1/12){
         const pr = planetRaDec(pname, t);
@@ -1137,7 +1225,8 @@ function renderDomeSVG(night){
     const aa = altAz(tConst, fd.o[2], fd.o[3], night.lat, night.lon);
     if(aa.alt > 0){
       const [x0,y0] = px(aa.alt, aa.az);
-      svg += `<g data-obj="${fd.o[0]}" data-tip="${fd.o[0]}\n${fd.o[1]}${fd.o[7] ? " – " + fd.o[7] : ""}\n↑ Aufgang ${fmt(fd.first)} · Höhepunkt ${fd.peak && fd.peak.t ? fmt(fd.peak.t) : "?"} (${fd.peak ? Math.round(fd.peak.alt) : "?"}°) · ↓ Untergang ${fmt(fd.last)}">` + ringMark(x0, y0, "var(--accent)", 6);
+      const balkonBlocked = SHOW_BALCONY && aa.alt < balkonMinAlt(aa.az);
+      svg += `<g data-obj="${fd.o[0]}"${balkonBlocked ? ' opacity="0.3"' : ""} data-tip="${fd.o[0]}\n${fd.o[1]}${fd.o[7] ? " – " + fd.o[7] : ""}\n↑ Aufgang ${fmt(fd.first)} · Höhepunkt ${fd.peak && fd.peak.t ? fmt(fd.peak.t) : "?"} (${fd.peak ? Math.round(fd.peak.alt) : "?"}°) · ↓ Untergang ${fmt(fd.last)}${SHOW_BALCONY ? "\n🏠 Balkon: " + (balkonBlocked ? "versperrt (Wand/Haus)" : "sichtbar") : ""}">` + ringMark(x0, y0, "var(--accent)", 6);
       const dx = x0 - cx, dy = y0 - cy, len = Math.hypot(dx, dy) || 1;
       const ab = abbrev(fd.o[0], fd.o[7]);
       const cn = /^M\d+$/.test(ab) ? commonName(fd.o[0]) : null; // bei M-Beschriftung: normaler Name als 2. Zeile
@@ -1184,16 +1273,25 @@ function renderDomeSVG(night){
   // Top-3-Objekte der Nacht nur zeichnen, solange die automatische Anwahl aktiv ist ("Keine Deep Sky Objekte" blendet sie mit aus)
   if(TOP3_AUTO) TOP3.forEach(td => {
     if(FAVS.has(td.o[0]) || TOP3_OFF.has(td.o[0])) return; // Favoriten zeichnet der Favoriten-Block; abgewählte Top 3 ganz weglassen
-    let tp = "";
+    let tp = "", tpB = "", tpts = [];
     for(let t = night.start; t <= night.end + 1e-9; t += 15/1440){
       const aa = altAz(t, td.o[2], td.o[3], night.lat, night.lon);
-      if(aa.alt > 0){ const [x0,y0] = px(aa.alt, aa.az); tp += (tp ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1); }
+      if(aa.alt > 0){
+        const [x0,y0] = px(aa.alt, aa.az);
+        const blocked = SHOW_BALCONY && aa.alt < balkonMinAlt(aa.az);
+        if(blocked) tpB += (tpB ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1);
+        else tp += (tp ? "L" : "M") + x0.toFixed(1) + " " + y0.toFixed(1);
+        tpts.push([t, x0, y0, aa.alt, isDark(t, night.lat, night.lon), blocked]);
+      }
     }
     if(tp) svg += `<path d="${tp}" fill="none" stroke="${topC}" stroke-width="2" opacity="0.55"/>`;
+    if(tpB) svg += `<path d="${tpB}" fill="none" stroke="${topC}" stroke-width="2" opacity="0.55" stroke-dasharray="2 3"/>`;
+    bestPath(tpts, topC);
     const aa = altAz(tConst, td.o[2], td.o[3], night.lat, night.lon);
     if(aa.alt > 0){
       const [x0,y0] = px(aa.alt, aa.az);
-      svg += `<g data-obj="${td.o[0]}" data-tip="${td.o[0]}\n${td.o[1]}${td.o[7] ? " – " + td.o[7] : ""}\nTop 3 der Nacht · Position zur Reglerzeit"><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="5.5" fill="none" stroke="${topC}" stroke-width="1.8"/><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="1.6" fill="${topC}"/></g>`;
+      const balkonBlocked = SHOW_BALCONY && aa.alt < balkonMinAlt(aa.az);
+      svg += `<g data-obj="${td.o[0]}"${balkonBlocked ? ' opacity="0.3"' : ""} data-tip="${td.o[0]}\n${td.o[1]}${td.o[7] ? " – " + td.o[7] : ""}\nTop 3 der Nacht · Position zur Reglerzeit${SHOW_BALCONY ? "\n🏠 Balkon: " + (balkonBlocked ? "versperrt (Wand/Haus)" : "sichtbar") : ""}"><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="5.5" fill="none" stroke="${topC}" stroke-width="1.8"/><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="1.6" fill="${topC}"/></g>`;
       const dx = x0 - cx, dy = y0 - cy, len = Math.hypot(dx, dy) || 1;
       const ab = abbrev(td.o[0], td.o[7]);
       const cn = /^M\d+$/.test(ab) ? commonName(td.o[0]) : null; // bei M-Beschriftung: normaler Name als 2. Zeile
@@ -1202,7 +1300,7 @@ function renderDomeSVG(night){
       svg += `<text x="${(x0 + dx/len*22).toFixed(1)}" y="${(y0 + dy/len*22 + (cn ? 25 : 14)).toFixed(1)}" font-size="8" font-weight="600" text-anchor="middle" paint-order="stroke" stroke="#03181c" stroke-width="3.5" fill="#e8eef5">${fmt(tConst).slice(0,5)}h</text>`;
     }
   });
-  svg += `<text x="8" y="${W-6}" font-size="6" opacity="0.7">Äußerster Kreis = Horizont, Mitte = Zenit</text></svg>`;
+  svg += `<text x="8" y="${W-6}" font-size="6" opacity="0.7">Äußerster Kreis = Horizont, Mitte = Zenit · fette Segmente = Bestfenster (über 30° in Finsternis)${SHOW_BALCONY ? " · gepunktet = vom Balkon versperrt" : ""}${BALCONY_CUSTOM ? " · Klick auf die Kuppel schaltet 45°-Achtel frei/versperrt" : ""}</text></svg>`;
   return svg;
 }
 function renderSkyOverview(night){
@@ -1216,6 +1314,8 @@ function renderSkyOverview(night){
     <button id="moonBtn" style="${btnStyle(SHOW_MOON)}">🌙 Mond: ${SHOW_MOON ? "an" : "aus"}</button>
     <button id="moonZoneBtn" style="${btnStyle(SHOW_MOONZONE)}">🛡 Mond-Schutzzone: ${SHOW_MOONZONE ? "an" : "aus"}</button>
     <button id="planetBtn" style="${btnStyle(SHOW_PLANETS)}">🪐 Planeten: ${SHOW_PLANETS ? "an" : "aus"}</button>
+    <button id="balconyBtn" style="${btnStyle(SHOW_BALCONY && !BALCONY_CUSTOM)}" title="Versperrte Bereiche vom Balkon einblenden: frei nach Süd, Südwest, West und Nordwest">🏠 Balkon-View Adrian: ${SHOW_BALCONY && !BALCONY_CUSTOM ? "an" : "aus"}</button>
+    <button id="balconyBtn2" style="${btnStyle(BALCONY_CUSTOM)}" title="Eigene Himmelsrichtungen ausschließen: Klick auf die Kuppel schaltet 45°-Achtel frei/versperrt">🔧 Balkon-View individuell: ${BALCONY_CUSTOM ? "an" : "aus"}</button>
     <button id="favAllBtn" style="${btnStyle(false)}" title="Alle Deep Sky Objekte auf die Kuppel holen">★ Alle Deep Sky Objekte</button>
     <button id="favNoneBtn" style="${btnStyle(false)}" title="Alle Deep Sky Objekte von der Kuppel entfernen">☆ Keine Deep Sky Objekte</button>
     <button id="toListBtn2" style="${btnStyle(false)}" title="Zur Deep Sky Objektliste scrollen">→ Zu den Deep-Sky-Objekten</button>
@@ -1242,6 +1342,37 @@ function renderSkyOverview(night){
   });
   const pb = $("planetBtn");
   if(pb) pb.addEventListener("click", () => { SHOW_PLANETS = !SHOW_PLANETS; renderSkyOverview(night); });
+  const balc = $("balconyBtn");
+  if(balc) balc.addEventListener("click", () => {
+    if(BALCONY_CUSTOM){ BALCONY_CUSTOM = false; SHOW_BALCONY = true; } // von individuell auf Adrian umschalten
+    else SHOW_BALCONY = !SHOW_BALCONY;
+    renderSkyOverview(night);
+  });
+  const balc2 = $("balconyBtn2");
+  if(balc2) balc2.addEventListener("click", () => {
+    if(SHOW_BALCONY && !BALCONY_CUSTOM){ BALCONY_CUSTOM = true; } // von Adrian auf individuell umschalten
+    else { BALCONY_CUSTOM = !BALCONY_CUSTOM; SHOW_BALCONY = BALCONY_CUSTOM; }
+    renderSkyOverview(night);
+  });
+  // Individueller Balkon-View: Klick auf die Kuppel schaltet das Achtel unter dem Cursor frei/versperrt
+  if(BALCONY_CUSTOM){
+    const wrap2 = $("domeSvgWrap");
+    if(wrap2) wrap2.addEventListener("click", e => {
+      if(e.target && e.target.closest && e.target.closest("[data-obj]")) return; // Objekt-Klick hat Vorrang (Popup pinnen)
+      const svgEl = wrap2.querySelector ? wrap2.querySelector("svg") : null;
+      if(!svgEl || !svgEl.getBoundingClientRect) return;
+      const rc = svgEl.getBoundingClientRect();
+      const Wd = 420, cx2 = Wd/2, cy2 = Wd/2, R2 = 192;
+      const sx = (e.clientX - rc.left)/rc.width*Wd, sy = (e.clientY - rc.top)/rc.height*Wd;
+      if(Math.hypot(sx - cx2, sy - cy2) > R2) return; // außerhalb der Kuppel
+      const az = norm360(Math.atan2(cx2 - sx, cy2 - sy)*180/Math.PI);
+      const oct = octantOf(az);
+      if(BalcustSet.has(oct)) BalcustSet.delete(oct); else BalcustSet.add(oct);
+      saveBalcust();
+      toast("Balkon-View: " + OCT_DIRS[oct] + " " + (BalcustSet.has(oct) ? "ausgeschlossen" : "frei"));
+      renderSkyOverview(night);
+    });
+  }
   const cb = $("constBtn");
   if(cb) cb.addEventListener("click", () => { SHOW_CONSTELLATIONS = !SHOW_CONSTELLATIONS; renderSkyOverview(night); });
   const ct = $("constTime");
@@ -1398,8 +1529,9 @@ async function recalc(){
         </div>
         <h4>Warum dieser Score</h4>
         <div class="factors cols2">
-          <div class="factor"><b>Höhe</b> ${tag(classify(s.pts.Altitude), `Max ${Math.round(s.maxAlt)}° um ${fmt(s.bestT)} im ${azName(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)}`)}</div>
+          <div class="factor"><b>Höhe</b> ${s.bestT === null ? tag(classify(s.pts.Altitude), "vom Balkon aus nie sichtbar") : tag(classify(s.pts.Altitude), `Max ${Math.round(s.maxAlt)}° um ${fmt(s.bestT)} im ${azName(altAz(s.bestT, obj.ra, obj.dec, lat, lon).az)}`)}</div>
           <div class="factor"><b>Zeitfenster</b> ${tag(classify(s.pts.Zeit), `${Math.round(s.goodTime)} min über 30°`)}</div>
+          <div class="factor"><b>Balkon</b> ${tag(classify(Math.min(100, s.balcGood/240*100)), `${Math.round(s.balcGood)} min vom Balkon sichtbar (Adrian${BALCONY_CUSTOM ? " individuell" : ""})`)}</div>
           <div class="factor"><b>Sichtbarkeit</b> ${tag(classify(s.pts.Sichtbarkeit), `Mag ${obj.mag} vs. Grenzgröße ~${gear.limitMag.toFixed(1)} (Bortle ${bortle})`)}</div>
           <div class="factor"><b>Mond</b> ${tag(classify(s.pts.Mond), `${Math.round(night.moon.illum*100)}% erleuchtet${night.moon.illum > 0.5 ? ", stört deutlich" : night.moon.illum > 0.2 ? ", stört etwas" : ", kaum störend"}`)}</div>
           <div class="factor"><b>Wolken</b> ${tag(classify(s.pts.Wolken), `${cloud.avg}% Bewölkung (${cloud.source})`)}</div>
@@ -1529,6 +1661,22 @@ $("toDomeBtn").addEventListener("click", () => {
   }
   if(dw) setTimeout(() => dw.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 });
+// Balkon-View in den Score einbeziehen (Button über der Objektliste)
+const _balcScoreBtn = $("balconyScoreBtn");
+function updateBalcScoreBtn(){
+  if(!_balcScoreBtn) return;
+  _balcScoreBtn.textContent = "🏠 Balkon-View beim Scoring berücksichtigen: " + (BALCONY_SCORE ? "an" : "aus");
+  _balcScoreBtn.style.borderColor = BALCONY_SCORE ? "var(--accent)" : "var(--border)";
+  _balcScoreBtn.style.color = BALCONY_SCORE ? "var(--accent)" : "var(--muted)";
+}
+if(_balcScoreBtn) _balcScoreBtn.addEventListener("click", () => {
+  BALCONY_SCORE = !BALCONY_SCORE;
+  saveBalconyScore();
+  updateBalcScoreBtn();
+  toast("Der Score berücksichtigt die Balkon-Sichtbarkeit jetzt " + (BALCONY_SCORE ? "" : "nicht mehr ") + (BALCONY_CUSTOM ? "(individuelles Profil)" : "(Adrians Balkon)"));
+  recalc();
+});
+updateBalcScoreBtn();
 $("toListBtn").addEventListener("click", () => {
   if(WEEK){ // Wochenansicht hat keine Objektliste: erst zur Tagesansicht zurueckschalten
     WEEK = false;
